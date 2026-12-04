@@ -1,0 +1,79 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner() {
+      return isSignedIn() && (
+        request.auth.uid == 'jFbliQfWfWUwnMqaDX5H6EaKJ7B2' ||
+        request.auth.token.email == 'sukinaali64@gmail.com'
+      );
+    }
+
+    function isImageUnderLimit(maxBytes) {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= maxBytes &&
+        request.resource.contentType != null &&
+        request.resource.contentType.matches('^image/(jpeg|png|webp)$');
+    }
+
+    // Owner global assets (site fonts, owner avatar, novel covers)
+    match /fonts/{ownerUid}/{allPaths=**} {
+      allow read: if true;
+      allow write: if isOwner() && request.auth.uid == ownerUid && request.resource.size > 0 && request.resource.size <= 5 * 1024 * 1024;
+      allow delete: if isOwner() && request.auth.uid == ownerUid;
+    }
+
+    match /avatars/{ownerUid}/{allPaths=**} {
+      allow read: if true;
+      allow write: if isOwner() && request.auth.uid == ownerUid && isImageUnderLimit(8 * 1024 * 1024);
+      allow delete: if isOwner() && request.auth.uid == ownerUid;
+    }
+
+    match /novel-covers/{ownerUid}/{allPaths=**} {
+      allow read: if true;
+      allow write: if isOwner() && request.auth.uid == ownerUid && isImageUnderLimit(8 * 1024 * 1024);
+      allow delete: if isOwner() && request.auth.uid == ownerUid;
+    }
+
+    // User public avatars & public gallery photos
+    match /user_uploads/{uid}/avatars/{fileName} {
+      allow read: if true;
+      allow write: if isSignedIn() && request.auth.uid == uid && isImageUnderLimit(15 * 1024 * 1024);
+      allow delete: if isOwner() || (isSignedIn() && request.auth.uid == uid);
+    }
+
+    match /user_uploads/{uid}/photos/{fileName} {
+      allow read: if true;
+      allow write: if isSignedIn() && request.auth.uid == uid && isImageUnderLimit(15 * 1024 * 1024);
+      allow delete: if isOwner() || (isSignedIn() && request.auth.uid == uid);
+    }
+
+    match /user_uploads/{uid}/groups/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && request.auth.uid == uid && isImageUnderLimit(15 * 1024 * 1024);
+      allow delete: if isOwner() || (isSignedIn() && request.auth.uid == uid);
+    }
+
+    // Private personal photos & isolated chat wallpapers: restricted to uploader + Owner
+    match /private_media/{uid}/{allPaths=**} {
+      allow read: if isOwner() || (isSignedIn() && request.auth.uid == uid);
+      allow write: if isSignedIn() && request.auth.uid == uid && isImageUnderLimit(15 * 1024 * 1024);
+      allow delete: if isOwner() || (isSignedIn() && request.auth.uid == uid);
+    }
+
+    // Chat & Group image attachments: require verified authentication for read; uploader-scoped write/delete
+    match /chat_media/{convId}/{uid}/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && request.auth.uid == uid && isImageUnderLimit(15 * 1024 * 1024);
+      allow delete: if isOwner() || (isSignedIn() && request.auth.uid == uid);
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

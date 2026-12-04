@@ -1,0 +1,6 @@
+{
+  "name": "MEMORIES",
+  "description": "A monochrome glassmorphic personal archive for photography, bilingual English/Arabic writings, curated music logs, and moodboards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

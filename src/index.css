@@ -1,0 +1,438 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-silver-sheen: #E4E2E4;
+  --color-charcoal-veil: #1C1C1E;
+
+  --color-light-primary: #010102;
+  --color-light-on-primary: #FFFFFF;
+  --color-light-primary-container: #1C1C1E;
+  --color-light-on-primary-container: #E4E2E4;
+  --color-light-secondary: #5F5E5F;
+  --color-light-on-secondary: #FFFFFF;
+  --color-light-secondary-container: #E2DFDF;
+  --color-light-on-secondary-container: #303032;
+  --color-light-tertiary: #342F2E;
+  --color-light-on-tertiary: #FFFFFF;
+  --color-light-tertiary-container: #EAE0DE;
+  --color-light-on-tertiary-container: #1F1B1A;
+  --color-light-error: #BA1A1A;
+  --color-light-on-error: #FFFFFF;
+  --color-light-error-container: #FFDAD6;
+  --color-light-on-error-container: #93000A;
+  --color-light-background: #ECECEF;
+  --color-light-on-background: #1B1B1E;
+  --color-light-surface: #ECECEF;
+  --color-light-surface-dim: #DCD9DD;
+  --color-light-surface-bright: #FFFFFF;
+  --color-light-surface-container-lowest: #FFFFFF;
+  --color-light-surface-container-low: #F0EFF2;
+  --color-light-surface-container: #EAE9EC;
+  --color-light-surface-container-high: #E4E2E6;
+  --color-light-surface-container-highest: #DDDCE0;
+  --color-light-on-surface: #1B1B1E;
+  --color-light-surface-variant: #E4E2E6;
+  --color-light-on-surface-variant: #46464A;
+  --color-light-outline: #77767B;
+  --color-light-outline-variant: #C7C6CA;
+  --color-light-inverse-surface: #1B1B1E;
+  --color-light-inverse-on-surface: #F3F0F4;
+  --color-light-inverse-primary: #C8C6C8;
+
+  --color-dark-primary: #E4E2E4;
+  --color-dark-on-primary: #1B1B1D;
+  --color-dark-primary-container: #303032;
+  --color-dark-on-primary-container: #E4E2E4;
+  --color-dark-secondary: #C9C6C6;
+  --color-dark-on-secondary: #1C1B1C;
+  --color-dark-secondary-container: #313031;
+  --color-dark-on-secondary-container: #E5E2E2;
+  --color-dark-tertiary: #CDC5C3;
+  --color-dark-on-tertiary: #1F1B1A;
+  --color-dark-tertiary-container: #342F2E;
+  --color-dark-on-tertiary-container: #EAE0DE;
+  --color-dark-error: #FFB4AB;
+  --color-dark-on-error: #690005;
+  --color-dark-error-container: #93000A;
+  --color-dark-on-error-container: #FFDAD6;
+  --color-dark-background: #0F0F12;
+  --color-dark-on-background: #E4E1E5;
+  --color-dark-surface: #0F0F12;
+  --color-dark-surface-dim: #0B0B0D;
+  --color-dark-surface-bright: #2A2A2D;
+  --color-dark-surface-container-lowest: #0A0A0C;
+  --color-dark-surface-container-low: #18181B;
+  --color-dark-surface-container: #1F1F23;
+  --color-dark-surface-container-high: #27272B;
+  --color-dark-surface-container-highest: #323236;
+  --color-dark-on-surface: #E4E1E5;
+  --color-dark-surface-variant: #303034;
+  --color-dark-on-surface-variant: #ACAAAF;
+  --color-dark-outline: #919095;
+  --color-dark-outline-variant: #3F3F44;
+  --color-dark-inverse-surface: #E4E1E5;
+  --color-dark-inverse-on-surface: #1B1B1E;
+  --color-dark-inverse-primary: #5F5E60;
+
+  --radius-sm: 6px;
+  --radius-DEFAULT: 12px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-full: 9999px;
+
+  --font-display: var(--app-font-en);
+  --font-headline: var(--app-font-en);
+  --font-title: var(--app-font-en);
+  --font-body: var(--app-font-en);
+  --font-label: var(--app-font-en);
+  --font-mono: "JetBrains Mono", monospace;
+}
+
+@layer base {
+  :root {
+    --app-font-en: "Inter", sans-serif;
+    --app-font-ar: "IBM Plex Sans Arabic", "Inter", sans-serif;
+    --app-base-size: 16px;
+    --glass-opacity: 0.68;
+    --glass-blur: 18px;
+    --glass-reflection: 0.62;
+    --glass-card-rgb: 255, 255, 255;
+    --glass-tint-rgb: 245, 245, 248;
+    --app-bg-color: #ECECEF;
+    --app-heading-color: #0B0B0D;
+    --app-secondary-text-color: #5F5E64;
+  }
+
+  .dark {
+    --glass-card-rgb: 30, 30, 35;
+    --glass-tint-rgb: 42, 42, 49;
+    --app-bg-color: #0F0F12;
+    --app-heading-color: #F2F0F4;
+    --app-secondary-text-color: #A8A6AE;
+  }
+
+  html {
+    font-size: var(--app-base-size);
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    font-family: var(--app-font-en);
+    min-height: 100vh;
+    overscroll-behavior-y: contain;
+    transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  html[dir="rtl"] body {
+    font-family: var(--app-font-ar);
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font-family: inherit;
+  }
+}
+
+/* Custom Text Color Overrides applied site-wide when owner enables custom colors */
+html[data-custom-colors="true"] .archive-heading,
+html[data-custom-colors="true"] h1,
+html[data-custom-colors="true"] h2,
+html[data-custom-colors="true"] h3 {
+  color: var(--app-heading-color) !important;
+}
+
+html[data-custom-colors="true"] .archive-secondary {
+  color: var(--app-secondary-text-color) !important;
+}
+
+/* Calm monochrome black / slate-gray / silver layered backdrop visible subtly behind glass panels */
+.ios-ambient-canvas {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(120% 72% at 14% -8%, rgba(255, 255, 255, 0.78) 0%, rgba(226, 228, 234, 0.24) 48%, transparent 72%),
+    radial-gradient(95% 68% at 92% 18%, rgba(196, 200, 210, 0.34) 0%, rgba(164, 168, 178, 0.12) 52%, transparent 78%),
+    radial-gradient(110% 70% at 50% 108%, rgba(140, 144, 154, 0.22) 0%, transparent 65%),
+    linear-gradient(180deg, #F3F3F6 0%, #E7E7EC 52%, #DCDCE2 100%);
+}
+
+.dark .ios-ambient-canvas {
+  background:
+    radial-gradient(115% 68% at 15% -6%, rgba(212, 216, 226, 0.13) 0%, rgba(132, 136, 148, 0.05) 48%, transparent 74%),
+    radial-gradient(95% 64% at 88% 22%, rgba(168, 173, 186, 0.09) 0%, rgba(92, 96, 108, 0.04) 52%, transparent 78%),
+    radial-gradient(110% 75% at 50% 108%, rgba(58, 60, 68, 0.28) 0%, transparent 65%),
+    linear-gradient(180deg, #111216 0%, #0C0D10 54%, #08090B 100%);
+}
+
+/* iOS Multi-Layer Glass Surfaces (Cards & Controls use crisp gradient glass without per-item GPU blur) */
+.ios-glass-card {
+  position: relative;
+  background:
+    linear-gradient(
+      145deg,
+      rgba(255, 255, 255, calc(0.42 * var(--glass-reflection))) 0%,
+      rgba(244, 245, 248, calc(0.14 * var(--glass-reflection))) 52%,
+      rgba(224, 226, 232, calc(0.08 * var(--glass-reflection))) 100%
+    ),
+    rgba(var(--glass-card-rgb), min(0.94, calc(var(--glass-opacity) + 0.14)));
+  border: 1px solid rgba(255, 255, 255, calc(0.32 + 0.34 * var(--glass-reflection)));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.32 + 0.48 * var(--glass-reflection))),
+    0 6px 20px -8px rgba(14, 15, 20, 0.1);
+}
+
+.dark .ios-glass-card {
+  background:
+    linear-gradient(
+      145deg,
+      rgba(255, 255, 255, calc(0.12 * var(--glass-reflection))) 0%,
+      rgba(195, 200, 212, calc(0.03 * var(--glass-reflection))) 55%,
+      rgba(0, 0, 0, 0.08) 100%
+    ),
+    rgba(var(--glass-card-rgb), min(0.94, calc(var(--glass-opacity) + 0.16)));
+  border: 1px solid rgba(255, 255, 255, calc(0.08 + 0.16 * var(--glass-reflection)));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.08 + 0.2 * var(--glass-reflection))),
+    0 10px 24px -10px rgba(0, 0, 0, 0.42);
+}
+
+.ios-glass-header {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, calc(0.28 * var(--glass-reflection))) 0%,
+      rgba(255, 255, 255, 0) 100%
+    ),
+    rgba(var(--glass-card-rgb), min(0.92, calc(var(--glass-opacity) + 0.12)));
+  -webkit-backdrop-filter: blur(min(16px, var(--glass-blur))) saturate(145%);
+  backdrop-filter: blur(min(16px, var(--glass-blur))) saturate(145%);
+  border-bottom: 1px solid rgba(255, 255, 255, calc(0.26 + 0.28 * var(--glass-reflection)));
+  box-shadow:
+    inset 0 -1px 0 rgba(0, 0, 0, 0.04),
+    0 4px 16px -6px rgba(15, 15, 22, 0.07);
+}
+
+.dark .ios-glass-header {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, calc(0.08 * var(--glass-reflection))) 0%,
+      rgba(255, 255, 255, 0) 100%
+    ),
+    rgba(var(--glass-card-rgb), min(0.92, calc(var(--glass-opacity) + 0.14)));
+  border-bottom: 1px solid rgba(255, 255, 255, calc(0.08 + 0.14 * var(--glass-reflection)));
+  box-shadow:
+    inset 0 -1px 0 rgba(0, 0, 0, 0.35),
+    0 6px 20px -6px rgba(0, 0, 0, 0.45);
+}
+
+.ios-glass-dock {
+  background:
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, calc(0.36 * var(--glass-reflection))) 0%,
+      rgba(255, 255, 255, calc(0.08 * var(--glass-reflection))) 55%,
+      rgba(255, 255, 255, calc(0.18 * var(--glass-reflection))) 100%
+    ),
+    rgba(var(--glass-card-rgb), min(0.92, calc(var(--glass-opacity) + 0.12)));
+  -webkit-backdrop-filter: blur(min(18px, calc(var(--glass-blur) + 2px))) saturate(150%);
+  backdrop-filter: blur(min(18px, calc(var(--glass-blur) + 2px))) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, calc(0.34 + 0.34 * var(--glass-reflection)));
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, calc(0.38 + 0.46 * var(--glass-reflection))),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.05),
+    0 12px 28px -10px rgba(10, 10, 20, 0.18);
+}
+
+.dark .ios-glass-dock {
+  background:
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, calc(0.14 * var(--glass-reflection))) 0%,
+      rgba(255, 255, 255, calc(0.03 * var(--glass-reflection))) 60%,
+      rgba(255, 255, 255, calc(0.07 * var(--glass-reflection))) 100%
+    ),
+    rgba(var(--glass-card-rgb), min(0.92, calc(var(--glass-opacity) + 0.14)));
+  border: 1px solid rgba(255, 255, 255, calc(0.12 + 0.16 * var(--glass-reflection)));
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, calc(0.1 + 0.22 * var(--glass-reflection))),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.35),
+    0 14px 32px -10px rgba(0, 0, 0, 0.56);
+}
+
+.ios-glass-pill {
+  background:
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, calc(0.36 * var(--glass-reflection))) 0%,
+      rgba(255, 255, 255, 0) 100%
+    ),
+    rgba(var(--glass-tint-rgb), min(0.88, max(0.56, var(--glass-opacity))));
+  border: 1px solid rgba(255, 255, 255, calc(0.28 + 0.28 * var(--glass-reflection)));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.25 + 0.35 * var(--glass-reflection))),
+    0 2px 8px -4px rgba(15, 15, 20, 0.08);
+}
+
+.dark .ios-glass-pill {
+  background:
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, calc(0.11 * var(--glass-reflection))) 0%,
+      rgba(255, 255, 255, 0) 100%
+    ),
+    rgba(var(--glass-tint-rgb), min(0.9, max(0.64, var(--glass-opacity))));
+  border: 1px solid rgba(255, 255, 255, calc(0.1 + 0.12 * var(--glass-reflection)));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.08 + 0.16 * var(--glass-reflection))),
+    0 3px 10px -4px rgba(0, 0, 0, 0.32);
+}
+
+.ios-glass-modal {
+  background:
+    linear-gradient(
+      145deg,
+      rgba(255, 255, 255, calc(0.38 * var(--glass-reflection))) 0%,
+      rgba(255, 255, 255, calc(0.06 * var(--glass-reflection))) 48%,
+      rgba(255, 255, 255, 0) 100%
+    ),
+    rgba(var(--glass-card-rgb), min(0.96, calc(var(--glass-opacity) + 0.2)));
+  -webkit-backdrop-filter: blur(min(18px, calc(var(--glass-blur) + 2px))) saturate(145%);
+  backdrop-filter: blur(min(18px, calc(var(--glass-blur) + 2px))) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, calc(0.32 + 0.36 * var(--glass-reflection)));
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, calc(0.45 + 0.45 * var(--glass-reflection))),
+    0 20px 44px -12px rgba(10, 10, 20, 0.26);
+}
+
+.dark .ios-glass-modal {
+  background:
+    linear-gradient(
+      145deg,
+      rgba(255, 255, 255, calc(0.15 * var(--glass-reflection))) 0%,
+      rgba(255, 255, 255, calc(0.03 * var(--glass-reflection))) 52%,
+      rgba(255, 255, 255, 0) 100%
+    ),
+    rgba(var(--glass-card-rgb), min(0.96, calc(var(--glass-opacity) + 0.2)));
+  border: 1px solid rgba(255, 255, 255, calc(0.12 + 0.18 * var(--glass-reflection)));
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, calc(0.14 + 0.22 * var(--glass-reflection))),
+    0 22px 48px -14px rgba(0, 0, 0, 0.68);
+}
+
+.ios-glass-input {
+  background: rgba(var(--glass-tint-rgb), min(0.9, max(0.55, var(--glass-opacity))));
+  border: 1px solid rgba(145, 145, 155, 0.28);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04);
+  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.ios-glass-input:focus {
+  outline: none;
+  border-color: rgba(80, 80, 90, 0.55);
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.03),
+    0 0 0 3px rgba(120, 120, 130, 0.14);
+}
+
+.dark .ios-glass-input {
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.dark .ios-glass-input:focus {
+  border-color: rgba(255, 255, 255, 0.34);
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.2),
+    0 0 0 3px rgba(255, 255, 255, 0.1);
+}
+
+.ios-pressable {
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 140ms ease;
+}
+
+@media (hover: hover) {
+  .ios-pressable:hover {
+    transform: translateY(-1px);
+  }
+}
+
+.ios-pressable:active {
+  transform: scale(0.98);
+}
+
+/* Mobile GPU Budget: keep frosted blur compact on mobile chipsets (e.g., Galaxy A53) */
+@media (max-width: 768px) {
+  .ios-glass-header {
+    -webkit-backdrop-filter: blur(8px) saturate(125%);
+    backdrop-filter: blur(8px) saturate(125%);
+  }
+  .ios-glass-dock,
+  .ios-glass-modal {
+    -webkit-backdrop-filter: blur(10px) saturate(130%);
+    backdrop-filter: blur(10px) saturate(130%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .ios-pressable,
+  .ios-pressable:hover,
+  .ios-pressable:active {
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+
+.material-symbols-filled {
+  font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+
+/* Stitch Typography Scale Utilities */
+.text-display-lg { font-size: 48px; line-height: 56px; letter-spacing: -1.2px; font-weight: 600; }
+.text-display-lg-mobile { font-size: 32px; line-height: 38px; letter-spacing: -0.6px; font-weight: 600; }
+.text-headline-lg { font-size: 36px; line-height: 44px; letter-spacing: -0.75px; font-weight: 500; }
+.text-headline-lg-mobile { font-size: 26px; line-height: 34px; letter-spacing: -0.4px; font-weight: 500; }
+.text-headline-md { font-size: 24px; line-height: 32px; letter-spacing: -0.3px; font-weight: 500; }
+.text-headline-sm { font-size: 20px; line-height: 28px; letter-spacing: -0.2px; font-weight: 500; }
+.text-title-lg { font-size: 18px; line-height: 26px; letter-spacing: -0.1px; font-weight: 500; }
+.text-title-md { font-size: 16px; line-height: 24px; letter-spacing: 0px; font-weight: 500; }
+.text-body-lg { font-size: 16px; line-height: 26px; letter-spacing: 0px; font-weight: 400; }
+.text-body-md { font-size: 14px; line-height: 22px; letter-spacing: 0px; font-weight: 400; }
+.text-body-arabic { font-size: 16px; line-height: 28px; letter-spacing: 0px; font-weight: 400; }
+.text-label-lg { font-size: 13px; line-height: 18px; letter-spacing: 0.2px; font-weight: 500; }
+.text-label-md { font-size: 12px; line-height: 16px; letter-spacing: 0.3px; font-weight: 500; }
+.text-label-sm { font-size: 11px; line-height: 16px; letter-spacing: 0.4px; font-weight: 400; }
+
+/* Hide scrollbars cleanly on horizontal strips while preserving scrollability */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

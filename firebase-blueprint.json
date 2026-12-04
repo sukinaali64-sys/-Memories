@@ -1,0 +1,709 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted owner UID record verified against Firebase Auth.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the archive owner."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200,
+          "description": "Verified email address of the archive owner."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner"],
+          "description": "Fixed owner role."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when owner record was registered."
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "CatalogMeta": {
+      "title": "CatalogMeta",
+      "description": "Tracks initial music catalog seeding state in Firestore.",
+      "type": "object",
+      "properties": {
+        "initialized": {
+          "type": "boolean",
+          "description": "Whether the initial music catalog has been seeded."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID that initialized the catalog."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of catalog update."
+        }
+      },
+      "required": ["initialized", "ownerUid", "updatedAt"]
+    },
+    "SiteAppearance": {
+      "title": "SiteAppearance",
+      "description": "Owner-configured global glassmorphism, typography, custom font, avatar, and color settings.",
+      "type": "object",
+      "properties": {
+        "appTitle": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "username": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "location": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "bio": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "shortBio": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "profileAvatarUrl": { "type": "string", "minLength": 0, "maxLength": 600000 },
+        "profileAvatarStoragePath": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "themeMode": { "type": "string", "enum": ["light", "dark"] },
+        "bgColor": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "cardColor": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "textColor": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "headingColor": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "secondaryTextColor": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "useCustomColors": { "type": "boolean" },
+        "glassOpacity": { "type": "number" },
+        "backdropBlur": { "type": "number" },
+        "reflectionIntensity": { "type": "number" },
+        "transitionSpeed": { "type": "string", "enum": ["calm", "natural", "brisk"] },
+        "englishFont": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "arabicFont": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "baseFontSize": { "type": "string", "enum": ["14px", "16px", "18px"] },
+        "customFontName": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "customFontUrl": { "type": "string", "minLength": 0, "maxLength": 2000 },
+        "customFontStoragePath": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "customFontFormat": { "type": "string", "minLength": 0, "maxLength": 20 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "appTitle",
+        "displayName",
+        "username",
+        "location",
+        "bio",
+        "shortBio",
+        "profileAvatarUrl",
+        "profileAvatarStoragePath",
+        "themeMode",
+        "bgColor",
+        "cardColor",
+        "textColor",
+        "headingColor",
+        "secondaryTextColor",
+        "useCustomColors",
+        "glassOpacity",
+        "backdropBlur",
+        "reflectionIntensity",
+        "transitionSpeed",
+        "englishFont",
+        "arabicFont",
+        "baseFontSize",
+        "customFontName",
+        "customFontUrl",
+        "customFontStoragePath",
+        "customFontFormat",
+        "ownerUid",
+        "updatedAt"
+      ]
+    },
+    "SitePolicy": {
+      "title": "SitePolicy",
+      "description": "Owner-managed governance limits and customization boundaries enforced for regular users.",
+      "type": "object",
+      "properties": {
+        "allowUserRegistrations": { "type": "boolean" },
+        "allowUserAvatarUpload": { "type": "boolean" },
+        "allowUserTextColor": { "type": "boolean" },
+        "allowUserFontChoice": { "type": "boolean" },
+        "allowUserProfileTheme": { "type": "boolean" },
+        "maxUploadSizeMb": { "type": "number" },
+        "maxFilesPerUser": { "type": "number" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "allowUserRegistrations",
+        "allowUserAvatarUpload",
+        "allowUserTextColor",
+        "allowUserFontChoice",
+        "allowUserProfileTheme",
+        "maxUploadSizeMb",
+        "maxFilesPerUser",
+        "ownerUid",
+        "updatedAt"
+      ]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated user profile and personal scoped settings (excludes PII email).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "username": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "bio": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "avatarUrl": { "type": "string", "minLength": 0, "maxLength": 160000 },
+        "avatarStoragePath": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "role": { "type": "string", "enum": ["user"] },
+        "banned": { "type": "boolean" },
+        "textColor": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "secondaryTextColor": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "useCustomTextColor": { "type": "boolean" },
+        "fontChoice": {
+          "type": "string",
+          "enum": ["default", "Inter", "DM Sans", "IBM Plex Sans Arabic", "Noto Sans Arabic"]
+        },
+        "fontSize": { "type": "string", "enum": ["14px", "16px", "18px"] },
+        "profileTheme": { "type": "string", "enum": ["glass", "frost", "obsidian"] },
+        "profileVisibility": { "type": "string", "enum": ["public", "private"] },
+        "defaultContentVisibility": { "type": "string", "enum": ["public", "private"] },
+        "uploadCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "ownerUid",
+        "displayName",
+        "username",
+        "bio",
+        "avatarUrl",
+        "avatarStoragePath",
+        "role",
+        "banned",
+        "textColor",
+        "secondaryTextColor",
+        "useCustomTextColor",
+        "fontChoice",
+        "fontSize",
+        "profileTheme",
+        "profileVisibility",
+        "defaultContentVisibility",
+        "uploadCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII email record readable only by the user themselves or the archive owner.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "ownerUid", "email", "createdAt", "updatedAt"]
+    },
+    "UserPhoto": {
+      "title": "UserPhoto",
+      "description": "A personal photo uploaded by an authenticated user with visibility and size governance.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorUsername": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "category": { "type": "string", "enum": ["kyoto", "architecture", "stillness", "personal"] },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 600000 },
+        "storagePath": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "fileSizeBytes": { "type": "number" },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerUid",
+        "authorName",
+        "authorUsername",
+        "title",
+        "description",
+        "category",
+        "imageUrl",
+        "storagePath",
+        "fileSizeBytes",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPost": {
+      "title": "UserPost",
+      "description": "A personal writing/post created by an authenticated user with public or private visibility.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorUsername": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 20000 },
+        "dir": { "type": "string", "enum": ["ltr", "rtl"] },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerUid",
+        "authorName",
+        "authorUsername",
+        "title",
+        "body",
+        "dir",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Novel": {
+      "title": "Novel",
+      "description": "A multi-chapter novel authored by the archive owner with cover, description, and resume state.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 2000 },
+        "coverUrl": { "type": "string", "minLength": 0, "maxLength": 600000 },
+        "coverStoragePath": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "languageDir": { "type": "string", "enum": ["ltr", "rtl"] },
+        "status": { "type": "string", "enum": ["published", "draft"] },
+        "totalWordCount": { "type": "number" },
+        "chapterCount": { "type": "number" },
+        "lastEditedChapterId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "lastEditedPosition": { "type": "number" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "description",
+        "coverUrl",
+        "coverStoragePath",
+        "languageDir",
+        "status",
+        "totalWordCount",
+        "chapterCount",
+        "lastEditedChapterId",
+        "lastEditedPosition",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NovelChapter": {
+      "title": "NovelChapter",
+      "description": "An ordered chapter belonging to a Novel, with formatting options, word count, and cursor state.",
+      "type": "object",
+      "properties": {
+        "novelId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "orderIndex": { "type": "number" },
+        "content": { "type": "string", "minLength": 0, "maxLength": 250000 },
+        "textAlign": { "type": "string", "enum": ["start", "center", "justify"] },
+        "lineSpacing": { "type": "string", "enum": ["compact", "comfortable", "airy"] },
+        "wordCount": { "type": "number" },
+        "cursorOffset": { "type": "number" },
+        "novelStatus": { "type": "string", "enum": ["published", "draft"] },
+        "status": { "type": "string", "enum": ["published", "draft"] },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "novelId",
+        "title",
+        "orderIndex",
+        "content",
+        "textAlign",
+        "lineSpacing",
+        "wordCount",
+        "cursorOffset",
+        "novelStatus",
+        "status",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MusicArtist": {
+      "title": "MusicArtist",
+      "description": "A favorite artist featured in the Music section.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "shortName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "imageUrl": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["published", "draft"] },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "shortName", "imageUrl", "status", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "MusicAlbum": {
+      "title": "MusicAlbum",
+      "description": "An album entry displayed in the Music albums grid.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "artist": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "year": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "imageUrl": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "audioUrl": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["published", "draft"] },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "artist", "year", "imageUrl", "audioUrl", "status", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "MusicTrack": {
+      "title": "MusicTrack",
+      "description": "A song or curated playlist in the Songs & Playlists list.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "subtitle": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "type": { "type": "string", "enum": ["track", "playlist"] },
+        "externalUrl": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "audioUrl": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "imageUrl": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["published", "draft"] },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "subtitle", "type", "externalUrl", "audioUrl", "imageUrl", "status", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Private 1-on-1 DM or group conversation with bounded member/admin allowlists.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["dm", "group"] },
+        "dmKey": { "type": "string", "minLength": 0, "maxLength": 260 },
+        "title": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "photoUrl": { "type": "string", "minLength": 0, "maxLength": 600000 },
+        "photoStoragePath": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adminUids": { "type": "array" },
+        "memberUids": { "type": "array" },
+        "lastMessageText": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "lastMessageType": { "type": "string", "enum": ["none", "text", "image"] },
+        "lastMessageSenderUid": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "type",
+        "dmKey",
+        "title",
+        "description",
+        "photoUrl",
+        "photoStoragePath",
+        "createdBy",
+        "adminUids",
+        "memberUids",
+        "lastMessageText",
+        "lastMessageType",
+        "lastMessageSenderUid",
+        "lastMessageAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ConversationMember": {
+      "title": "ConversationMember",
+      "description": "Member profile snapshot & group role inside a conversation.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "conversationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "username": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "avatarUrl": { "type": "string", "minLength": 0, "maxLength": 160000 },
+        "role": { "type": "string", "enum": ["admin", "member"] },
+        "addedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "lastReadAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "conversationId",
+        "displayName",
+        "username",
+        "avatarUrl",
+        "role",
+        "addedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A text or image message sent inside a private DM or Group conversation with reactions, replies, and forwarding.",
+      "type": "object",
+      "properties": {
+        "conversationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "senderAvatarUrl": { "type": "string", "minLength": 0, "maxLength": 160000 },
+        "type": { "type": "string", "enum": ["text", "image"] },
+        "text": { "type": "string", "minLength": 0, "maxLength": 4000 },
+        "imageUrl": { "type": "string", "minLength": 0, "maxLength": 600000 },
+        "imageStoragePath": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "mediaId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "isDeleted": { "type": "boolean" },
+        "deletedByUid": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "reactions": { "type": "object" },
+        "replyTo": { "type": "object" },
+        "forwardedFrom": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "conversationId",
+        "senderUid",
+        "senderName",
+        "senderAvatarUrl",
+        "type",
+        "text",
+        "imageUrl",
+        "imageStoragePath",
+        "mediaId",
+        "isDeleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatTypingState": {
+      "title": "ChatTypingState",
+      "description": "Real-time typing indicator scoped to a conversation member.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "isTyping": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "isTyping", "updatedAt"]
+    },
+    "UserChatState": {
+      "title": "UserChatState",
+      "description": "Strictly isolated per-user conversation state: local hide/delete, per-message delete-for-me IDs, unread read cursor, and custom wallpaper.",
+      "type": "object",
+      "properties": {
+        "convId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hidden": { "type": "boolean" },
+        "clearedBeforeMs": { "type": "number" },
+        "hiddenMessageIds": { "type": "array" },
+        "lastReadMs": { "type": "number" },
+        "wallpaperMode": { "type": "string", "enum": ["default", "color", "gradient", "image"] },
+        "wallpaperColor": { "type": "string", "minLength": 0, "maxLength": 16 },
+        "wallpaperGradient": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "wallpaperImageUrl": { "type": "string", "minLength": 0, "maxLength": 600000 },
+        "wallpaperStoragePath": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "wallpaperMediaId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "convId",
+        "ownerUid",
+        "hidden",
+        "clearedBeforeMs",
+        "lastReadMs",
+        "wallpaperMode",
+        "wallpaperColor",
+        "wallpaperGradient",
+        "wallpaperImageUrl",
+        "wallpaperStoragePath",
+        "wallpaperMediaId",
+        "updatedAt"
+      ]
+    },
+    "UserMedia": {
+      "title": "UserMedia",
+      "description": "Central ownership-linked media record tying Storage assets to uploader, scope, and optional conversation.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "scope": {
+          "type": "string",
+          "enum": ["profile_photo", "chat_image", "group_avatar", "chat_wallpaper", "account_wallpaper", "avatar"]
+        },
+        "conversationId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "messageId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "photoDocId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 600000 },
+        "storagePath": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "mimeType": { "type": "string", "enum": ["image/jpeg", "image/png", "image/webp"] },
+        "fileSizeBytes": { "type": "number" },
+        "visibility": { "type": "string", "enum": ["public", "members", "private"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerUid",
+        "scope",
+        "conversationId",
+        "messageId",
+        "photoDocId",
+        "title",
+        "imageUrl",
+        "storagePath",
+        "mimeType",
+        "fileSizeBytes",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AccountWallpaper": {
+      "title": "AccountWallpaper",
+      "description": "Strictly isolated per-account background/wallpaper persisted inside a user's private document or owner_personal.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mode": { "type": "string", "enum": ["default", "color", "gradient", "image"] },
+        "color": { "type": "string", "minLength": 0, "maxLength": 16 },
+        "gradient": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "imageUrl": { "type": "string", "minLength": 0, "maxLength": 600000 },
+        "storagePath": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "mediaId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerUid",
+        "mode",
+        "color",
+        "gradient",
+        "imageUrl",
+        "storagePath",
+        "mediaId",
+        "updatedAt"
+      ]
+    },
+    "UserBlock": {
+      "title": "UserBlock",
+      "description": "Directed user block record ({blockerUid}__{blockedUid}) preventing direct messages and interactions between two users.",
+      "type": "object",
+      "properties": {
+        "blockerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "blockedUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "blockedName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "blockedUsername": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "blockedAvatarUrl": { "type": "string", "minLength": 0, "maxLength": 160000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "blockerUid",
+        "blockedUid",
+        "blockedName",
+        "blockedUsername",
+        "blockedAvatarUrl",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Verified owner UID registry used by security rules."
+    },
+    "/music_meta/{docId}": {
+      "schema": { "$ref": "#/entities/CatalogMeta" },
+      "description": "Catalog initialization metadata document."
+    },
+    "/site_settings/{docId}": {
+      "schema": { "$ref": "#/entities/SiteAppearance" },
+      "description": "Global site appearance ('appearance'), user governance policy ('policy'), and isolated owner personal wallpaper ('owner_personal')."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Authenticated user profiles and isolated per-user customization & privacy settings."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Private PII email record ('info') and isolated per-account wallpaper ('wallpaper')."
+    },
+    "/users/{userId}/chat_states/{convId}": {
+      "schema": { "$ref": "#/entities/UserChatState" },
+      "description": "Per-user isolated chat hide/delete cursor, unread cursor, and per-chat/group custom wallpaper."
+    },
+    "/user_photos/{photoId}": {
+      "schema": { "$ref": "#/entities/UserPhoto" },
+      "description": "User-submitted personal photos governed by upload limits and privacy visibility."
+    },
+    "/user_posts/{postId}": {
+      "schema": { "$ref": "#/entities/UserPost" },
+      "description": "User-authored posts and notes governed by ownership and privacy visibility."
+    },
+    "/user_media/{mediaId}": {
+      "schema": { "$ref": "#/entities/UserMedia" },
+      "description": "Central registry of all uploaded images linked to uploader UID, Storage path, and optional conversation."
+    },
+    "/conversations/{convId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Private 1-on-1 DM and Group conversations readable only by members."
+    },
+    "/conversations/{convId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/ConversationMember" },
+      "description": "Conversation participant snapshots and group role assignments."
+    },
+    "/conversations/{convId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages belonging to a DM or Group conversation."
+    },
+    "/conversations/{convId}/typing/{uid}": {
+      "schema": { "$ref": "#/entities/ChatTypingState" },
+      "description": "Ephemeral typing indicator state per member."
+    },
+    "/user_blocks/{blockId}": {
+      "schema": { "$ref": "#/entities/UserBlock" },
+      "description": "Per-user block list enforced server-side in Firestore Security Rules to stop DMs without erasing history."
+    },
+    "/novels/{novelId}": {
+      "schema": { "$ref": "#/entities/Novel" },
+      "description": "Owner-authored novels; visitors can only read published novels."
+    },
+    "/novels/{novelId}/chapters/{chapterId}": {
+      "schema": { "$ref": "#/entities/NovelChapter" },
+      "description": "Ordered chapters under a novel; visitors can only read published chapters of published novels."
+    },
+    "/music_artists/{artistId}": {
+      "schema": { "$ref": "#/entities/MusicArtist" },
+      "description": "Favorite artists visible when published; managed exclusively by owner."
+    },
+    "/music_albums/{albumId}": {
+      "schema": { "$ref": "#/entities/MusicAlbum" },
+      "description": "Music albums visible when published; managed exclusively by owner."
+    },
+    "/music_tracks/{trackId}": {
+      "schema": { "$ref": "#/entities/MusicTrack" },
+      "description": "Songs and playlists visible when published; managed exclusively by owner."
+    }
+  }
+}

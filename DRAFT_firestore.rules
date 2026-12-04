@@ -1,0 +1,1477 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helper primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // Fixed, non-transferable Owner identity anchored to trusted UID + verified owner email
+    function isBootstrappedOwner() {
+      return isVerifiedEmail() && (
+        request.auth.uid == 'jFbliQfWfWUwnMqaDX5H6EaKJ7B2' ||
+        request.auth.token.email == 'sukinaali64@gmail.com'
+      );
+    }
+
+    // Single-doc owner verification backed by fixed UID, /admins/{uid}, or verified owner email
+    function isOwner() {
+      return isVerifiedEmail() && (
+        request.auth.uid == 'jFbliQfWfWUwnMqaDX5H6EaKJ7B2' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        isBootstrappedOwner()
+      );
+    }
+
+    // List-safe owner check (zero get()/exists() calls inside allow list)
+    function isOwnerForList() {
+      return isVerifiedEmail() && (
+        request.auth.uid == 'jFbliQfWfWUwnMqaDX5H6EaKJ7B2' ||
+        existing().ownerUid == request.auth.uid ||
+        request.auth.token.email == 'sukinaali64@gmail.com'
+      );
+    }
+
+    // Suspension check for authenticated users
+    function isNotBanned() {
+      return isVerifiedEmail() && (
+        isOwner() ||
+        !exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.banned == false
+      );
+    }
+
+    // Conversation membership helpers
+    function convExists(convId) {
+      return exists(/databases/$(database)/documents/conversations/$(convId));
+    }
+
+    function convData(convId) {
+      return get(/databases/$(database)/documents/conversations/$(convId)).data;
+    }
+
+    function isConvMember(convId) {
+      return convExists(convId) && request.auth.uid in convData(convId).memberUids;
+    }
+
+    function isConvAdmin(convId) {
+      return convExists(convId) && (
+        request.auth.uid in convData(convId).adminUids ||
+        convData(convId).createdBy == request.auth.uid
+      );
+    }
+
+    // Two-way DM blocking helpers (never erases history; strictly stops new DMs, typing, reactions & messages)
+    function isBlockedPair(uidA, uidB) {
+      return exists(/databases/$(database)/documents/user_blocks/$(uidA + '__' + uidB)) ||
+             exists(/databases/$(database)/documents/user_blocks/$(uidB + '__' + uidA));
+    }
+
+    function isDmBlocked(conv) {
+      return conv.type == 'dm' &&
+        conv.memberUids.size() == 2 &&
+        isBlockedPair(conv.memberUids[0], conv.memberUids[1]);
+    }
+
+    // Site governance policy readers (for single-doc writes)
+    function policyExists() {
+      return exists(/databases/$(database)/documents/site_settings/policy);
+    }
+
+    function policyData() {
+      return get(/databases/$(database)/documents/site_settings/policy).data;
+    }
+
+    function allowUserReg() {
+      return !policyExists() || policyData().allowUserRegistrations == true;
+    }
+
+    function allowUserTextColorPolicy() {
+      return !policyExists() || policyData().allowUserTextColor == true;
+    }
+
+    function allowUserFontPolicy() {
+      return !policyExists() || policyData().allowUserFontChoice == true;
+    }
+
+    function allowUserThemePolicy() {
+      return !policyExists() || policyData().allowUserProfileTheme == true;
+    }
+
+    function allowUserAvatarPolicy() {
+      return !policyExists() || policyData().allowUserAvatarUpload == true;
+    }
+
+    function maxUploadBytesLimit() {
+      return policyExists() ? policyData().maxUploadSizeMb * 1048576 : 5242880;
+    }
+
+    function maxFilesLimit() {
+      return policyExists() ? policyData().maxFilesPerUser : 20;
+    }
+
+    // Validation helpers
+    function isValidStatus(status) {
+      return status is string && status in ['published', 'draft'];
+    }
+
+    function isValidVisibility(vis) {
+      return vis is string && vis in ['public', 'private'];
+    }
+
+    function isValidHexColor(val) {
+      return val is string && val.size() >= 4 && val.size() <= 16 && val.matches('^#[0-9A-Fa-f]{6}$');
+    }
+
+    function isValidOptionalHexColor(val) {
+      return val is string && (val == '' || isValidHexColor(val));
+    }
+
+    function isSafeImageUrl(url, maxLen) {
+      return url is string &&
+        url.size() <= maxLen &&
+        (
+          url == '' ||
+          (url.size() <= 2000 && url.matches('^https://.*')) ||
+          url.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')
+        );
+    }
+
+    function isValidAccountWallpaper(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'mode', 'color', 'gradient',
+          'imageUrl', 'storagePath', 'mediaId', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'mode', 'color', 'gradient',
+          'imageUrl', 'storagePath', 'mediaId', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerUid) &&
+        data.ownerUid == request.auth.uid &&
+        data.mode is string && data.mode in ['default', 'color', 'gradient', 'image'] &&
+        isValidOptionalHexColor(data.color) &&
+        data.gradient is string && data.gradient.size() <= 240 &&
+        isSafeImageUrl(data.imageUrl, 600000) &&
+        data.storagePath is string && data.storagePath.size() <= 300 &&
+        data.mediaId is string && data.mediaId.size() <= 128 &&
+        (data.mode != 'image' || data.imageUrl.size() >= 1) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'role', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.uid == uid &&
+        data.uid == request.auth.uid &&
+        data.email is string &&
+        data.email.size() >= 3 &&
+        data.email.size() <= 200 &&
+        data.email == request.auth.token.email &&
+        data.role == 'owner' &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCatalogMeta(data) {
+      return data.keys().hasAll(['initialized', 'ownerUid', 'updatedAt']) &&
+        data.keys().hasOnly(['initialized', 'ownerUid', 'updatedAt']) &&
+        data.initialized is bool &&
+        isValidId(data.ownerUid) &&
+        data.ownerUid == request.auth.uid &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSiteAppearance(data) {
+      return data.keys().hasAll([
+          'appTitle', 'displayName', 'username', 'location', 'bio', 'shortBio',
+          'profileAvatarUrl', 'profileAvatarStoragePath',
+          'themeMode', 'bgColor', 'cardColor', 'textColor', 'headingColor',
+          'secondaryTextColor', 'useCustomColors', 'glassOpacity', 'backdropBlur',
+          'reflectionIntensity', 'transitionSpeed', 'englishFont', 'arabicFont',
+          'baseFontSize', 'customFontName', 'customFontUrl', 'customFontStoragePath',
+          'customFontFormat', 'ownerUid', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'appTitle', 'displayName', 'username', 'location', 'bio', 'shortBio',
+          'profileAvatarUrl', 'profileAvatarStoragePath',
+          'themeMode', 'bgColor', 'cardColor', 'textColor', 'headingColor',
+          'secondaryTextColor', 'useCustomColors', 'glassOpacity', 'backdropBlur',
+          'reflectionIntensity', 'transitionSpeed', 'englishFont', 'arabicFont',
+          'baseFontSize', 'customFontName', 'customFontUrl', 'customFontStoragePath',
+          'customFontFormat', 'ownerUid', 'updatedAt'
+        ]) &&
+        data.appTitle is string && data.appTitle.size() >= 1 && data.appTitle.size() <= 80 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.username is string && data.username.size() >= 1 && data.username.size() <= 80 &&
+        data.location is string && data.location.size() <= 120 &&
+        data.bio is string && data.bio.size() <= 500 &&
+        data.shortBio is string && data.shortBio.size() <= 300 &&
+        isSafeImageUrl(data.profileAvatarUrl, 600000) &&
+        data.profileAvatarStoragePath is string && data.profileAvatarStoragePath.size() <= 300 &&
+        data.themeMode is string && data.themeMode in ['light', 'dark'] &&
+        isValidHexColor(data.bgColor) &&
+        isValidHexColor(data.cardColor) &&
+        isValidHexColor(data.textColor) &&
+        isValidHexColor(data.headingColor) &&
+        isValidHexColor(data.secondaryTextColor) &&
+        data.useCustomColors is bool &&
+        data.glassOpacity is number && data.glassOpacity >= 25 && data.glassOpacity <= 95 &&
+        data.backdropBlur is number && data.backdropBlur >= 0 && data.backdropBlur <= 32 &&
+        data.reflectionIntensity is number && data.reflectionIntensity >= 0 && data.reflectionIntensity <= 100 &&
+        data.transitionSpeed is string && data.transitionSpeed in ['calm', 'natural', 'brisk'] &&
+        data.englishFont is string && data.englishFont.size() >= 1 && data.englishFont.size() <= 80 &&
+        data.arabicFont is string && data.arabicFont.size() >= 1 && data.arabicFont.size() <= 80 &&
+        data.baseFontSize is string && data.baseFontSize in ['14px', '16px', '18px'] &&
+        data.customFontName is string && data.customFontName.size() <= 120 &&
+        data.customFontUrl is string && data.customFontUrl.size() <= 2000 &&
+        data.customFontStoragePath is string && data.customFontStoragePath.size() <= 300 &&
+        data.customFontFormat is string && data.customFontFormat.size() <= 20 &&
+        isValidId(data.ownerUid) &&
+        data.ownerUid == request.auth.uid &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSitePolicy(data) {
+      return data.keys().hasAll([
+          'allowUserRegistrations', 'allowUserAvatarUpload', 'allowUserTextColor',
+          'allowUserFontChoice', 'allowUserProfileTheme', 'maxUploadSizeMb',
+          'maxFilesPerUser', 'ownerUid', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'allowUserRegistrations', 'allowUserAvatarUpload', 'allowUserTextColor',
+          'allowUserFontChoice', 'allowUserProfileTheme', 'maxUploadSizeMb',
+          'maxFilesPerUser', 'ownerUid', 'updatedAt'
+        ]) &&
+        data.allowUserRegistrations is bool &&
+        data.allowUserAvatarUpload is bool &&
+        data.allowUserTextColor is bool &&
+        data.allowUserFontChoice is bool &&
+        data.allowUserProfileTheme is bool &&
+        data.maxUploadSizeMb is number && data.maxUploadSizeMb >= 1 && data.maxUploadSizeMb <= 15 &&
+        data.maxFilesPerUser is number && data.maxFilesPerUser >= 1 && data.maxFilesPerUser <= 100 &&
+        isValidId(data.ownerUid) &&
+        data.ownerUid == request.auth.uid &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'ownerUid', 'displayName', 'username', 'bio',
+          'avatarUrl', 'avatarStoragePath', 'role', 'banned',
+          'textColor', 'secondaryTextColor', 'useCustomTextColor',
+          'fontChoice', 'fontSize', 'profileTheme',
+          'profileVisibility', 'defaultContentVisibility', 'uploadCount',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'ownerUid', 'displayName', 'username', 'bio',
+          'avatarUrl', 'avatarStoragePath', 'role', 'banned',
+          'textColor', 'secondaryTextColor', 'useCustomTextColor',
+          'fontChoice', 'fontSize', 'profileTheme',
+          'profileVisibility', 'defaultContentVisibility', 'uploadCount',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        isValidId(data.ownerUid) &&
+        data.ownerUid == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.username is string && data.username.size() >= 1 && data.username.size() <= 60 &&
+        data.bio is string && data.bio.size() <= 300 &&
+        isSafeImageUrl(data.avatarUrl, 160000) &&
+        data.avatarStoragePath is string && data.avatarStoragePath.size() <= 300 &&
+        data.role == 'user' &&
+        data.banned is bool &&
+        isValidHexColor(data.textColor) &&
+        isValidHexColor(data.secondaryTextColor) &&
+        data.useCustomTextColor is bool &&
+        data.fontChoice is string && data.fontChoice in ['default', 'Inter', 'DM Sans', 'IBM Plex Sans Arabic', 'Noto Sans Arabic'] &&
+        data.fontSize is string && data.fontSize in ['14px', '16px', '18px'] &&
+        data.profileTheme is string && data.profileTheme in ['glass', 'frost', 'obsidian'] &&
+        isValidVisibility(data.profileVisibility) &&
+        isValidVisibility(data.defaultContentVisibility) &&
+        data.uploadCount is number && data.uploadCount >= 0 && data.uploadCount <= 1000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'ownerUid', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'ownerUid', 'email', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        isValidId(data.ownerUid) &&
+        data.ownerUid == userId &&
+        data.email is string &&
+        data.email.size() >= 3 &&
+        data.email.size() <= 200 &&
+        data.email == request.auth.token.email &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserChatState(data, userId, pathConvId) {
+      return data.keys().hasAll([
+          'convId', 'ownerUid', 'hidden', 'clearedBeforeMs', 'lastReadMs',
+          'wallpaperMode', 'wallpaperColor', 'wallpaperGradient',
+          'wallpaperImageUrl', 'wallpaperStoragePath', 'wallpaperMediaId', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'convId', 'ownerUid', 'hidden', 'clearedBeforeMs', 'hiddenMessageIds', 'lastReadMs',
+          'wallpaperMode', 'wallpaperColor', 'wallpaperGradient',
+          'wallpaperImageUrl', 'wallpaperStoragePath', 'wallpaperMediaId', 'updatedAt'
+        ]) &&
+        isValidId(data.convId) &&
+        data.convId == pathConvId &&
+        isValidId(data.ownerUid) &&
+        data.ownerUid == userId &&
+        data.hidden is bool &&
+        data.clearedBeforeMs is number && data.clearedBeforeMs >= 0 &&
+        (
+          !('hiddenMessageIds' in data.keys()) ||
+          (
+            data.hiddenMessageIds is list &&
+            data.hiddenMessageIds.size() <= 500 &&
+            (data.hiddenMessageIds.size() == 0 || isValidId(data.hiddenMessageIds[0]))
+          )
+        ) &&
+        data.lastReadMs is number && data.lastReadMs >= 0 &&
+        data.wallpaperMode is string && data.wallpaperMode in ['default', 'color', 'gradient', 'image'] &&
+        isValidOptionalHexColor(data.wallpaperColor) &&
+        data.wallpaperGradient is string && data.wallpaperGradient.size() <= 240 &&
+        isSafeImageUrl(data.wallpaperImageUrl, 600000) &&
+        data.wallpaperStoragePath is string && data.wallpaperStoragePath.size() <= 300 &&
+        data.wallpaperMediaId is string && data.wallpaperMediaId.size() <= 128 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data) {
+      return data.keys().hasAll([
+          'type', 'dmKey', 'title', 'description', 'photoUrl', 'photoStoragePath',
+          'createdBy', 'adminUids', 'memberUids',
+          'lastMessageText', 'lastMessageType', 'lastMessageSenderUid', 'lastMessageAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'type', 'dmKey', 'title', 'description', 'photoUrl', 'photoStoragePath',
+          'createdBy', 'adminUids', 'memberUids',
+          'lastMessageText', 'lastMessageType', 'lastMessageSenderUid', 'lastMessageAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.type is string && data.type in ['dm', 'group'] &&
+        data.dmKey is string && data.dmKey.size() <= 260 &&
+        data.title is string && data.title.size() <= 100 &&
+        data.description is string && data.description.size() <= 400 &&
+        isSafeImageUrl(data.photoUrl, 600000) &&
+        data.photoStoragePath is string && data.photoStoragePath.size() <= 300 &&
+        isValidId(data.createdBy) &&
+        data.adminUids is list && data.adminUids.size() <= 20 &&
+        (data.adminUids.size() == 0 || isValidId(data.adminUids[0])) &&
+        data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 50 &&
+        isValidId(data.memberUids[0]) &&
+        (
+          (
+            data.type == 'dm' &&
+            data.dmKey.size() >= 3 &&
+            data.adminUids.size() == 0 &&
+            data.memberUids.size() == 2 &&
+            isValidId(data.memberUids[1]) &&
+            data.memberUids[0] != data.memberUids[1]
+          ) ||
+          (
+            data.type == 'group' &&
+            data.title.size() >= 1 &&
+            data.adminUids.size() >= 1
+          )
+        ) &&
+        data.lastMessageText is string && data.lastMessageText.size() <= 300 &&
+        data.lastMessageType is string && data.lastMessageType in ['none', 'text', 'image'] &&
+        data.lastMessageSenderUid is string && data.lastMessageSenderUid.size() <= 128 &&
+        data.lastMessageAt is timestamp &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidConversationMember(data, pathConvId, pathMemberUid) {
+      return data.keys().hasAll([
+          'uid', 'conversationId', 'displayName', 'username', 'avatarUrl',
+          'role', 'addedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'conversationId', 'displayName', 'username', 'avatarUrl',
+          'role', 'addedByUid', 'lastReadAtMs', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == pathMemberUid &&
+        isValidId(data.conversationId) &&
+        data.conversationId == pathConvId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.username is string && data.username.size() >= 1 && data.username.size() <= 60 &&
+        isSafeImageUrl(data.avatarUrl, 160000) &&
+        data.role is string && data.role in ['admin', 'member'] &&
+        isValidId(data.addedByUid) &&
+        (!('lastReadAtMs' in data.keys()) || (data.lastReadAtMs is number && data.lastReadAtMs >= 0)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReplyRef(reply) {
+      return reply is map &&
+        reply.keys().hasAll(['messageId', 'senderName', 'textPreview', 'type']) &&
+        reply.keys().hasOnly(['messageId', 'senderName', 'textPreview', 'type']) &&
+        reply.messageId is string && reply.messageId.size() <= 128 &&
+        reply.senderName is string && reply.senderName.size() <= 80 &&
+        reply.textPreview is string && reply.textPreview.size() <= 200 &&
+        reply.type is string && reply.type in ['none', 'text', 'image'];
+    }
+
+    function isValidForwardRef(fwd) {
+      return fwd is map &&
+        fwd.keys().hasAll(['isForwarded', 'senderName', 'isGroup']) &&
+        fwd.keys().hasOnly(['isForwarded', 'senderName', 'isGroup']) &&
+        fwd.isForwarded is bool &&
+        fwd.senderName is string && fwd.senderName.size() <= 80 &&
+        fwd.isGroup is bool;
+    }
+
+    function isValidChatMessage(data, pathConvId) {
+      return data.keys().hasAll([
+          'conversationId', 'senderUid', 'senderName', 'senderAvatarUrl',
+          'type', 'text', 'imageUrl', 'imageStoragePath', 'mediaId',
+          'isDeleted', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'conversationId', 'senderUid', 'senderName', 'senderAvatarUrl',
+          'type', 'text', 'imageUrl', 'imageStoragePath', 'mediaId',
+          'isDeleted', 'deletedByUid', 'reactions', 'replyTo', 'forwardedFrom',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.conversationId) &&
+        data.conversationId == pathConvId &&
+        isValidId(data.senderUid) &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+        isSafeImageUrl(data.senderAvatarUrl, 160000) &&
+        data.type is string && data.type in ['text', 'image'] &&
+        data.text is string && data.text.size() <= 4000 &&
+        isSafeImageUrl(data.imageUrl, 600000) &&
+        data.imageStoragePath is string && data.imageStoragePath.size() <= 300 &&
+        data.mediaId is string && data.mediaId.size() <= 128 &&
+        data.isDeleted is bool &&
+        (!('deletedByUid' in data.keys()) || (data.deletedByUid is string && data.deletedByUid.size() <= 128)) &&
+        (!('reactions' in data.keys()) || (data.reactions is map && data.reactions.size() <= 50)) &&
+        (!('replyTo' in data.keys()) || isValidReplyRef(data.replyTo)) &&
+        (!('forwardedFrom' in data.keys()) || isValidForwardRef(data.forwardedFrom)) &&
+        (
+          data.isDeleted == true ||
+          (data.type == 'text' && data.text.size() >= 1) ||
+          (data.type == 'image' && data.imageUrl.size() >= 1)
+        ) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatTypingState(data, pathUid) {
+      return data.keys().hasAll(['uid', 'displayName', 'isTyping', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'isTyping', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == pathUid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.isTyping is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserBlock(data, pathBlockId) {
+      return data.keys().hasAll([
+          'blockerUid', 'blockedUid', 'blockedName', 'blockedUsername',
+          'blockedAvatarUrl', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'blockerUid', 'blockedUid', 'blockedName', 'blockedUsername',
+          'blockedAvatarUrl', 'createdAt'
+        ]) &&
+        isValidId(data.blockerUid) &&
+        isValidId(data.blockedUid) &&
+        data.blockerUid == request.auth.uid &&
+        data.blockerUid != data.blockedUid &&
+        pathBlockId == (data.blockerUid + '__' + data.blockedUid) &&
+        data.blockedName is string && data.blockedName.size() >= 1 && data.blockedName.size() <= 80 &&
+        data.blockedUsername is string && data.blockedUsername.size() <= 60 &&
+        isSafeImageUrl(data.blockedAvatarUrl, 160000) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUserMedia(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'scope', 'conversationId', 'messageId', 'photoDocId',
+          'title', 'imageUrl', 'storagePath', 'mimeType', 'fileSizeBytes',
+          'visibility', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'scope', 'conversationId', 'messageId', 'photoDocId',
+          'title', 'imageUrl', 'storagePath', 'mimeType', 'fileSizeBytes',
+          'visibility', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerUid) &&
+        data.scope is string && data.scope in ['profile_photo', 'chat_image', 'group_avatar', 'chat_wallpaper', 'account_wallpaper', 'avatar'] &&
+        data.conversationId is string && data.conversationId.size() <= 128 &&
+        data.messageId is string && data.messageId.size() <= 128 &&
+        data.photoDocId is string && data.photoDocId.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.imageUrl is string && data.imageUrl.size() >= 1 && isSafeImageUrl(data.imageUrl, 600000) &&
+        data.storagePath is string && data.storagePath.size() <= 300 &&
+        (
+          data.storagePath.size() >= 1 ||
+          data.imageUrl.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')
+        ) &&
+        data.mimeType is string && data.mimeType in ['image/jpeg', 'image/png', 'image/webp'] &&
+        data.fileSizeBytes is number && data.fileSizeBytes >= 1 && data.fileSizeBytes <= 20000000 &&
+        data.visibility is string && data.visibility in ['public', 'members', 'private'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPhoto(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'authorName', 'authorUsername', 'title', 'description',
+          'category', 'imageUrl', 'storagePath', 'fileSizeBytes', 'visibility',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'authorName', 'authorUsername', 'title', 'description',
+          'category', 'imageUrl', 'storagePath', 'fileSizeBytes', 'visibility',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerUid) &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+        data.authorUsername is string && data.authorUsername.size() >= 1 && data.authorUsername.size() <= 60 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.description is string && data.description.size() <= 500 &&
+        data.category is string && data.category in ['kyoto', 'architecture', 'stillness', 'personal'] &&
+        data.imageUrl is string && data.imageUrl.size() >= 1 && isSafeImageUrl(data.imageUrl, 600000) &&
+        data.storagePath is string && data.storagePath.size() <= 300 &&
+        data.fileSizeBytes is number && data.fileSizeBytes >= 1 && data.fileSizeBytes <= 20000000 &&
+        isValidVisibility(data.visibility) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPost(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'authorName', 'authorUsername', 'title', 'body',
+          'dir', 'visibility', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'authorName', 'authorUsername', 'title', 'body',
+          'dir', 'visibility', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerUid) &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+        data.authorUsername is string && data.authorUsername.size() >= 1 && data.authorUsername.size() <= 60 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 20000 &&
+        data.dir is string && data.dir in ['ltr', 'rtl'] &&
+        isValidVisibility(data.visibility) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNovel(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'coverUrl', 'coverStoragePath', 'languageDir',
+          'status', 'totalWordCount', 'chapterCount', 'lastEditedChapterId',
+          'lastEditedPosition', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'description', 'coverUrl', 'coverStoragePath', 'languageDir',
+          'status', 'totalWordCount', 'chapterCount', 'lastEditedChapterId',
+          'lastEditedPosition', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+        data.description is string && data.description.size() <= 2000 &&
+        isSafeImageUrl(data.coverUrl, 600000) &&
+        data.coverStoragePath is string && data.coverStoragePath.size() <= 300 &&
+        data.languageDir is string && data.languageDir in ['ltr', 'rtl'] &&
+        isValidStatus(data.status) &&
+        data.totalWordCount is number && data.totalWordCount >= 0 && data.totalWordCount <= 10000000 &&
+        data.chapterCount is number && data.chapterCount >= 0 && data.chapterCount <= 10000 &&
+        data.lastEditedChapterId is string && data.lastEditedChapterId.size() <= 128 &&
+        data.lastEditedPosition is number && data.lastEditedPosition >= 0 && data.lastEditedPosition <= 1000000 &&
+        isValidId(data.ownerUid) &&
+        data.ownerUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNovelChapter(data, pathNovelId) {
+      return data.keys().hasAll([
+          'novelId', 'title', 'orderIndex', 'content', 'textAlign', 'lineSpacing',
+          'wordCount', 'cursorOffset', 'novelStatus', 'status', 'ownerUid',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'novelId', 'title', 'orderIndex', 'content', 'textAlign', 'lineSpacing',
+          'wordCount', 'cursorOffset', 'novelStatus', 'status', 'ownerUid',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.novelId) &&
+        data.novelId == pathNovelId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+        data.orderIndex is number && data.orderIndex >= 0 && data.orderIndex <= 10000 &&
+        data.content is string && data.content.size() <= 250000 &&
+        data.textAlign is string && data.textAlign in ['start', 'center', 'justify'] &&
+        data.lineSpacing is string && data.lineSpacing in ['compact', 'comfortable', 'airy'] &&
+        data.wordCount is number && data.wordCount >= 0 && data.wordCount <= 500000 &&
+        data.cursorOffset is number && data.cursorOffset >= 0 && data.cursorOffset <= 250000 &&
+        isValidStatus(data.novelStatus) &&
+        isValidStatus(data.status) &&
+        isValidId(data.ownerUid) &&
+        data.ownerUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMusicArtist(data) {
+      return data.keys().hasAll(['name', 'shortName', 'imageUrl', 'status', 'ownerUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'shortName', 'imageUrl', 'status', 'ownerUid', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.shortName is string && data.shortName.size() >= 1 && data.shortName.size() <= 60 &&
+        data.imageUrl is string && data.imageUrl.size() <= 1000 &&
+        isValidStatus(data.status) &&
+        isValidId(data.ownerUid) &&
+        data.ownerUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMusicAlbum(data) {
+      return data.keys().hasAll(['title', 'artist', 'year', 'imageUrl', 'audioUrl', 'status', 'ownerUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'artist', 'year', 'imageUrl', 'audioUrl', 'status', 'ownerUid', 'createdAt', 'updatedAt']) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 120 &&
+        data.year is string && data.year.size() >= 1 && data.year.size() <= 16 &&
+        data.imageUrl is string && data.imageUrl.size() <= 1000 &&
+        data.audioUrl is string && data.audioUrl.size() <= 1000 &&
+        isValidStatus(data.status) &&
+        isValidId(data.ownerUid) &&
+        data.ownerUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMusicTrack(data) {
+      return data.keys().hasAll(['title', 'subtitle', 'type', 'externalUrl', 'audioUrl', 'imageUrl', 'status', 'ownerUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'subtitle', 'type', 'externalUrl', 'audioUrl', 'imageUrl', 'status', 'ownerUid', 'createdAt', 'updatedAt']) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.subtitle is string && data.subtitle.size() >= 1 && data.subtitle.size() <= 180 &&
+        data.type is string && data.type in ['track', 'playlist'] &&
+        data.externalUrl is string && data.externalUrl.size() <= 1000 &&
+        data.audioUrl is string && data.audioUrl.size() <= 1000 &&
+        data.imageUrl is string && data.imageUrl.size() <= 1000 &&
+        isValidStatus(data.status) &&
+        isValidId(data.ownerUid) &&
+        data.ownerUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Trusted Owner UID Registry
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && request.auth.uid == uid;
+      allow list: if false;
+      allow create: if isValidId(uid) &&
+        isBootstrappedOwner() &&
+        isValidAdminRecord(incoming(), uid) &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Catalog initialization metadata
+    match /music_meta/{docId} {
+      allow get: if isValidId(docId) && docId == 'catalog';
+      allow list: if false;
+      allow create: if isValidId(docId) &&
+        docId == 'catalog' &&
+        isOwner() &&
+        isValidCatalogMeta(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(docId) &&
+        docId == 'catalog' &&
+        isOwner() &&
+        isValidCatalogMeta(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['initialized', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Global Site Appearance & Governance Policy (public get) + Isolated Owner Personal Wallpaper (owner-only get)
+    match /site_settings/{docId} {
+      allow get: if isValidId(docId) && (
+        docId in ['appearance', 'policy'] ||
+        (docId == 'owner_personal' && isOwner())
+      );
+      allow list: if false;
+      allow create: if isValidId(docId) &&
+        isOwner() &&
+        incoming().updatedAt == request.time &&
+        (
+          (docId == 'appearance' && isValidSiteAppearance(incoming())) ||
+          (docId == 'policy' && isValidSitePolicy(incoming())) ||
+          (docId == 'owner_personal' && isValidAccountWallpaper(incoming()))
+        );
+      allow update: if isValidId(docId) &&
+        isOwner() &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            docId == 'appearance' &&
+            isValidSiteAppearance(incoming()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'appTitle', 'displayName', 'username', 'location', 'bio', 'shortBio',
+              'profileAvatarUrl', 'profileAvatarStoragePath',
+              'themeMode', 'bgColor', 'cardColor', 'textColor', 'headingColor',
+              'secondaryTextColor', 'useCustomColors', 'glassOpacity', 'backdropBlur',
+              'reflectionIntensity', 'transitionSpeed', 'englishFont', 'arabicFont',
+              'baseFontSize', 'customFontName', 'customFontUrl', 'customFontStoragePath',
+              'customFontFormat', 'updatedAt'
+            ])
+          ) ||
+          (
+            docId == 'policy' &&
+            isValidSitePolicy(incoming()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'allowUserRegistrations', 'allowUserAvatarUpload', 'allowUserTextColor',
+              'allowUserFontChoice', 'allowUserProfileTheme', 'maxUploadSizeMb',
+              'maxFilesPerUser', 'updatedAt'
+            ])
+          ) ||
+          (
+            docId == 'owner_personal' &&
+            isValidAccountWallpaper(incoming()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'mode', 'color', 'gradient', 'imageUrl', 'storagePath', 'mediaId', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(docId) && docId == 'owner_personal' && isOwner();
+    }
+
+    // Regular User Accounts & Personal Scoped Preferences (zero PII email in public doc)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (
+        (isVerifiedEmail() && resource != null && existing().profileVisibility == 'public' && existing().banned == false) ||
+        (isVerifiedEmail() && request.auth.uid == userId) ||
+        isOwner()
+      );
+      allow list: if (isVerifiedEmail() && existing().profileVisibility == 'public' && existing().banned == false) ||
+        (isVerifiedEmail() && existing().ownerUid == request.auth.uid) ||
+        isOwnerForList();
+      allow create: if isValidId(userId) &&
+        isVerifiedEmail() &&
+        request.auth.uid == userId &&
+        !isBootstrappedOwner() &&
+        allowUserReg() &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().role == 'user' &&
+        incoming().banned == false &&
+        incoming().uploadCount == 0 &&
+        incoming().useCustomTextColor == false &&
+        incoming().fontChoice == 'default' &&
+        incoming().profileTheme == 'glass' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().role == existing().role &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isVerifiedEmail() &&
+            request.auth.uid == userId &&
+            existing().banned == false &&
+            incoming().banned == existing().banned &&
+            incoming().uploadCount <= maxFilesLimit() &&
+            (!incoming().useCustomTextColor || allowUserTextColorPolicy()) &&
+            (incoming().fontChoice == existing().fontChoice || incoming().fontChoice == 'default' || allowUserFontPolicy()) &&
+            (incoming().fontSize == existing().fontSize || incoming().fontSize == '16px' || allowUserFontPolicy()) &&
+            (incoming().profileTheme == existing().profileTheme || incoming().profileTheme == 'glass' || allowUserThemePolicy()) &&
+            (incoming().avatarUrl == existing().avatarUrl || incoming().avatarUrl == '' || allowUserAvatarPolicy()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'username', 'bio', 'avatarUrl', 'avatarStoragePath',
+              'textColor', 'secondaryTextColor', 'useCustomTextColor',
+              'fontChoice', 'fontSize', 'profileTheme',
+              'profileVisibility', 'defaultContentVisibility', 'uploadCount', 'updatedAt'
+            ])
+          ) ||
+          (
+            isOwner() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['banned', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isOwner();
+
+      // Isolated PII email record ('info') & isolated personal account wallpaper ('wallpaper')
+      match /private/{docId} {
+        allow get: if isValidId(userId) &&
+          isValidId(docId) &&
+          (
+            (docId == 'info' && ((isVerifiedEmail() && request.auth.uid == userId) || isOwner())) ||
+            (docId == 'wallpaper' && isVerifiedEmail() && request.auth.uid == userId && isNotBanned())
+          );
+        allow list: if false;
+        allow create: if isValidId(userId) &&
+          isValidId(docId) &&
+          isVerifiedEmail() &&
+          request.auth.uid == userId &&
+          (
+            (
+              docId == 'info' &&
+              isValidUserPrivateInfo(incoming(), userId) &&
+              incoming().createdAt == request.time &&
+              incoming().updatedAt == request.time
+            ) ||
+            (
+              docId == 'wallpaper' &&
+              isNotBanned() &&
+              isValidAccountWallpaper(incoming()) &&
+              incoming().updatedAt == request.time
+            )
+          );
+        allow update: if isValidId(userId) &&
+          isValidId(docId) &&
+          isVerifiedEmail() &&
+          request.auth.uid == userId &&
+          (
+            (
+              docId == 'info' &&
+              isValidUserPrivateInfo(incoming(), userId) &&
+              incoming().uid == existing().uid &&
+              incoming().ownerUid == existing().ownerUid &&
+              incoming().createdAt == existing().createdAt &&
+              incoming().updatedAt == request.time &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt'])
+            ) ||
+            (
+              docId == 'wallpaper' &&
+              isNotBanned() &&
+              isValidAccountWallpaper(incoming()) &&
+              incoming().ownerUid == existing().ownerUid &&
+              incoming().updatedAt == request.time &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'mode', 'color', 'gradient', 'imageUrl', 'storagePath', 'mediaId', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(userId) &&
+          isValidId(docId) &&
+          (
+            (docId == 'wallpaper' && isVerifiedEmail() && request.auth.uid == userId && isNotBanned()) ||
+            isOwner()
+          );
+      }
+
+      // Strictly isolated per-user chat state (local hide/delete, unread cursor, custom wallpaper)
+      match /chat_states/{convId} {
+        allow get: if isValidId(userId) && isValidId(convId) && isVerifiedEmail() && request.auth.uid == userId && isNotBanned();
+        allow list: if isValidId(userId) && isVerifiedEmail() && request.auth.uid == userId && isNotBanned();
+        allow create: if isValidId(userId) &&
+          isValidId(convId) &&
+          isVerifiedEmail() &&
+          request.auth.uid == userId &&
+          isNotBanned() &&
+          isValidUserChatState(incoming(), userId, convId) &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) &&
+          isValidId(convId) &&
+          isVerifiedEmail() &&
+          request.auth.uid == userId &&
+          isNotBanned() &&
+          isValidUserChatState(incoming(), userId, convId) &&
+          incoming().convId == existing().convId &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().updatedAt == request.time;
+        allow delete: if isValidId(userId) && isValidId(convId) && isVerifiedEmail() && request.auth.uid == userId && isNotBanned();
+      }
+    }
+
+    // Conversations (Private 1-on-1 DMs & Groups)
+    match /conversations/{convId} {
+      allow get: if isValidId(convId) &&
+        isVerifiedEmail() &&
+        isNotBanned() &&
+        resource != null &&
+        (request.auth.uid in existing().memberUids);
+      allow list: if isVerifiedEmail() &&
+        isNotBanned() &&
+        (request.auth.uid in existing().memberUids);
+      allow create: if isValidId(convId) &&
+        isVerifiedEmail() &&
+        isNotBanned() &&
+        isValidConversation(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        (request.auth.uid in incoming().memberUids) &&
+        (incoming().type == 'dm' || (request.auth.uid in incoming().adminUids)) &&
+        !isDmBlocked(incoming()) &&
+        incoming().lastMessageAt == request.time &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(convId) &&
+        isVerifiedEmail() &&
+        isNotBanned() &&
+        isValidConversation(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().type == existing().type &&
+        incoming().dmKey == existing().dmKey &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action 1: Member updates last message preview (blocked DMs strictly disallowed)
+          (
+            (request.auth.uid in existing().memberUids) &&
+            !isDmBlocked(existing()) &&
+            incoming().lastMessageSenderUid == request.auth.uid &&
+            incoming().lastMessageAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'lastMessageText', 'lastMessageType', 'lastMessageSenderUid', 'lastMessageAt', 'updatedAt'
+            ])
+          ) ||
+          // Action 2: Group admin manages title, description, photo, members, or admin promotion
+          (
+            existing().type == 'group' &&
+            ((request.auth.uid in existing().adminUids) || existing().createdBy == request.auth.uid) &&
+            (existing().createdBy in incoming().memberUids) &&
+            (existing().createdBy in incoming().adminUids) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'description', 'photoUrl', 'photoStoragePath', 'memberUids', 'adminUids', 'updatedAt'
+            ])
+          ) ||
+          // Action 3: Non-creator member leaves group cleanly
+          (
+            existing().type == 'group' &&
+            (request.auth.uid in existing().memberUids) &&
+            request.auth.uid != existing().createdBy &&
+            !(request.auth.uid in incoming().memberUids) &&
+            !(request.auth.uid in incoming().adminUids) &&
+            incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+            existing().memberUids.hasAll(incoming().memberUids) &&
+            (
+              (
+                (request.auth.uid in existing().adminUids) &&
+                incoming().adminUids.size() == existing().adminUids.size() - 1 &&
+                existing().adminUids.hasAll(incoming().adminUids)
+              ) ||
+              (
+                !(request.auth.uid in existing().adminUids) &&
+                incoming().adminUids == existing().adminUids
+              )
+            ) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'adminUids', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(convId) &&
+        isVerifiedEmail() &&
+        isNotBanned() &&
+        existing().type == 'group' &&
+        existing().createdBy == request.auth.uid;
+
+      // Conversation Member Profiles, Roles & Read Receipts
+      match /members/{memberUid} {
+        allow get: if isValidId(convId) &&
+          isValidId(memberUid) &&
+          isVerifiedEmail() &&
+          isNotBanned() &&
+          isConvMember(convId);
+        allow list: if isValidId(convId) &&
+          isVerifiedEmail() &&
+          isNotBanned() &&
+          isConvMember(convId);
+        allow create: if isValidId(convId) &&
+          isValidId(memberUid) &&
+          isVerifiedEmail() &&
+          isNotBanned() &&
+          isValidConversationMember(incoming(), convId, memberUid) &&
+          incoming().addedByUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          existsAfter(/databases/$(database)/documents/conversations/$(convId)) &&
+          (memberUid in getAfter(/databases/$(database)/documents/conversations/$(convId)).data.memberUids) &&
+          (
+            getAfter(/databases/$(database)/documents/conversations/$(convId)).data.createdBy == request.auth.uid ||
+            isConvAdmin(convId)
+          );
+        allow update: if isValidId(convId) &&
+          isValidId(memberUid) &&
+          isVerifiedEmail() &&
+          isNotBanned() &&
+          isConvMember(convId) &&
+          isValidConversationMember(incoming(), convId, memberUid) &&
+          incoming().uid == existing().uid &&
+          incoming().conversationId == existing().conversationId &&
+          incoming().addedByUid == existing().addedByUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            (
+              isConvAdmin(convId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'displayName', 'username', 'avatarUrl', 'role', 'updatedAt'
+              ])
+            ) ||
+            (
+              request.auth.uid == memberUid &&
+              incoming().role == existing().role &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'displayName', 'username', 'avatarUrl', 'lastReadAtMs', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(convId) &&
+          isValidId(memberUid) &&
+          isVerifiedEmail() &&
+          isNotBanned() &&
+          isConvMember(convId) &&
+          (
+            (isConvAdmin(convId) && memberUid != convData(convId).createdBy) ||
+            (request.auth.uid == memberUid && memberUid != convData(convId).createdBy) ||
+            convData(convId).createdBy == request.auth.uid
+          );
+      }
+
+      // Conversation Messages (DM & Group)
+      match /messages/{messageId} {
+        allow get: if isValidId(convId) &&
+          isValidId(messageId) &&
+          isVerifiedEmail() &&
+          isNotBanned() &&
+          isConvMember(convId);
+        allow list: if isValidId(convId) &&
+          isVerifiedEmail() &&
+          isNotBanned() &&
+          isConvMember(convId);
+        allow create: if isValidId(convId) &&
+          isValidId(messageId) &&
+          isVerifiedEmail() &&
+          isNotBanned() &&
+          isConvMember(convId) &&
+          !isDmBlocked(convData(convId)) &&
+          isValidChatMessage(incoming(), convId) &&
+          incoming().keys().hasAll(['deletedByUid', 'reactions', 'replyTo', 'forwardedFrom']) &&
+          incoming().senderUid == request.auth.uid &&
+          incoming().isDeleted == false &&
+          incoming().deletedByUid == '' &&
+          incoming().reactions.size() == 0 &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().type == 'text' ||
+            (
+              incoming().mediaId != '' &&
+              existsAfter(/databases/$(database)/documents/user_media/$(incoming().mediaId)) &&
+              getAfter(/databases/$(database)/documents/user_media/$(incoming().mediaId)).data.ownerUid == request.auth.uid &&
+              getAfter(/databases/$(database)/documents/user_media/$(incoming().mediaId)).data.conversationId == convId
+            )
+          );
+        allow update: if isValidId(convId) &&
+          isValidId(messageId) &&
+          isVerifiedEmail() &&
+          isNotBanned() &&
+          isConvMember(convId) &&
+          isValidChatMessage(incoming(), convId) &&
+          incoming().conversationId == existing().conversationId &&
+          incoming().senderUid == existing().senderUid &&
+          incoming().type == existing().type &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            // Action 1: Delete for everyone (sender OR group admin only)
+            (
+              existing().isDeleted == false &&
+              (
+                existing().senderUid == request.auth.uid ||
+                (convData(convId).type == 'group' && isConvAdmin(convId))
+              ) &&
+              incoming().isDeleted == true &&
+              incoming().text == '' &&
+              incoming().imageUrl == '' &&
+              incoming().imageStoragePath == '' &&
+              incoming().mediaId == '' &&
+              incoming().deletedByUid == request.auth.uid &&
+              (!('reactions' in incoming().keys()) || incoming().reactions.size() == 0) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'text', 'imageUrl', 'imageStoragePath', 'mediaId', 'isDeleted', 'deletedByUid', 'reactions', 'updatedAt'
+              ])
+            ) ||
+            // Action 2: Add, switch, or remove ONLY the current member's own emoji reaction
+            (
+              existing().isDeleted == false &&
+              !isDmBlocked(convData(convId)) &&
+              incoming().isDeleted == false &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['reactions', 'updatedAt']) &&
+              incoming().reactions is map &&
+              incoming().reactions.size() <= 50 &&
+              (
+                (
+                  !('reactions' in existing().keys()) &&
+                  incoming().reactions.keys().hasOnly([request.auth.uid]) &&
+                  (
+                    incoming().reactions.size() == 0 ||
+                    incoming().reactions[request.auth.uid] in ['❤️', '👍', '😂', '😮', '😢', '🙏']
+                  )
+                ) ||
+                (
+                  ('reactions' in existing().keys()) &&
+                  incoming().reactions.diff(existing().reactions).affectedKeys().hasOnly([request.auth.uid]) &&
+                  (
+                    !(request.auth.uid in incoming().reactions.keys()) ||
+                    incoming().reactions[request.auth.uid] in ['❤️', '👍', '😂', '😮', '😢', '🙏']
+                  )
+                )
+              )
+            )
+          );
+        allow delete: if isValidId(convId) &&
+          isValidId(messageId) &&
+          isVerifiedEmail() &&
+          isNotBanned() &&
+          isConvMember(convId) &&
+          (
+            existing().senderUid == request.auth.uid ||
+            (convData(convId).type == 'group' && isConvAdmin(convId))
+          );
+      }
+
+      // Real-time Typing Indicators (blocked DMs strictly disallowed)
+      match /typing/{uid} {
+        allow get: if isValidId(convId) &&
+          isValidId(uid) &&
+          isVerifiedEmail() &&
+          isNotBanned() &&
+          isConvMember(convId);
+        allow list: if isValidId(convId) &&
+          isVerifiedEmail() &&
+          isNotBanned() &&
+          isConvMember(convId);
+        allow create, update: if isValidId(convId) &&
+          isValidId(uid) &&
+          isVerifiedEmail() &&
+          isNotBanned() &&
+          request.auth.uid == uid &&
+          isConvMember(convId) &&
+          !isDmBlocked(convData(convId)) &&
+          isValidChatTypingState(incoming(), uid) &&
+          incoming().updatedAt == request.time;
+        allow delete: if isValidId(convId) &&
+          isValidId(uid) &&
+          isVerifiedEmail() &&
+          request.auth.uid == uid;
+      }
+    }
+
+    // Directed User Blocks ({blockerUid}__{blockedUid}) enforced server-side
+    match /user_blocks/{blockId} {
+      allow get: if isValidId(blockId) &&
+        isVerifiedEmail() &&
+        isNotBanned() &&
+        (
+          (resource != null && (existing().blockerUid == request.auth.uid || existing().blockedUid == request.auth.uid)) ||
+          (resource == null && (blockId.matches('^' + request.auth.uid + '__[a-zA-Z0-9_\\-]+$') || blockId.matches('^[a-zA-Z0-9_\\-]+__' + request.auth.uid + '$')))
+        );
+      allow list: if isVerifiedEmail() &&
+        isNotBanned() &&
+        (existing().blockerUid == request.auth.uid || existing().blockedUid == request.auth.uid);
+      allow create: if isValidId(blockId) &&
+        isVerifiedEmail() &&
+        isNotBanned() &&
+        isValidUserBlock(incoming(), blockId) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(blockId) &&
+        isVerifiedEmail() &&
+        isNotBanned() &&
+        existing().blockerUid == request.auth.uid;
+    }
+
+    // Central Uploaded Media Registry (ownership-bound Storage tracking)
+    match /user_media/{mediaId} {
+      allow get: if isValidId(mediaId) && (
+        (resource != null && existing().visibility == 'public') ||
+        (isVerifiedEmail() && isNotBanned() && resource != null && existing().ownerUid == request.auth.uid) ||
+        (isVerifiedEmail() && isNotBanned() && resource != null && existing().visibility == 'members' && existing().conversationId != '' && isConvMember(existing().conversationId)) ||
+        isOwner()
+      );
+      allow list: if isVerifiedEmail() && isNotBanned() && (
+        existing().ownerUid == request.auth.uid ||
+        isOwnerForList()
+      );
+      allow create: if isValidId(mediaId) &&
+        isVerifiedEmail() &&
+        isNotBanned() &&
+        isValidUserMedia(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isOwner() || incoming().fileSizeBytes <= maxUploadBytesLimit()) &&
+        (
+          incoming().conversationId == '' ||
+          isConvMember(incoming().conversationId) ||
+          (
+            existsAfter(/databases/$(database)/documents/conversations/$(incoming().conversationId)) &&
+            request.auth.uid in getAfter(/databases/$(database)/documents/conversations/$(incoming().conversationId)).data.memberUids
+          )
+        );
+      allow update: if isValidId(mediaId) &&
+        isValidUserMedia(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().scope == existing().scope &&
+        incoming().conversationId == existing().conversationId &&
+        incoming().storagePath == existing().storagePath &&
+        incoming().mimeType == existing().mimeType &&
+        incoming().fileSizeBytes == existing().fileSizeBytes &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'messageId', 'photoDocId', 'visibility', 'updatedAt'
+        ]) &&
+        (
+          isOwner() ||
+          (isVerifiedEmail() && isNotBanned() && existing().ownerUid == request.auth.uid)
+        );
+      allow delete: if isValidId(mediaId) && (
+        isOwner() ||
+        (isVerifiedEmail() && isNotBanned() && existing().ownerUid == request.auth.uid)
+      );
+    }
+
+    // User Personal Photos: scoped ownership, privacy, size & file quota enforcement
+    match /user_photos/{photoId} {
+      allow get: if isValidId(photoId) && (
+        (resource != null && existing().visibility == 'public') ||
+        (isVerifiedEmail() && existing().ownerUid == request.auth.uid && isNotBanned()) ||
+        isOwner()
+      );
+      allow list: if existing().visibility == 'public' ||
+        (isVerifiedEmail() && existing().ownerUid == request.auth.uid) ||
+        isOwnerForList();
+      allow create: if isValidId(photoId) &&
+        isVerifiedEmail() &&
+        isNotBanned() &&
+        isValidUserPhoto(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isOwner() ||
+          (
+            incoming().fileSizeBytes <= maxUploadBytesLimit() &&
+            existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+            getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.uploadCount <= maxFilesLimit()
+          )
+        );
+      allow update: if isValidId(photoId) &&
+        isValidUserPhoto(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().fileSizeBytes == existing().fileSizeBytes &&
+        incoming().storagePath == existing().storagePath &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'authorName', 'authorUsername', 'title', 'description', 'category', 'visibility', 'updatedAt'
+        ]) &&
+        (
+          isOwner() ||
+          (isVerifiedEmail() && isNotBanned() && existing().ownerUid == request.auth.uid)
+        );
+      allow delete: if isValidId(photoId) && (
+        isOwner() ||
+        (isVerifiedEmail() && isNotBanned() && existing().ownerUid == request.auth.uid)
+      );
+    }
+
+    // User Personal Posts / Writings: scoped ownership and public/private visibility
+    match /user_posts/{postId} {
+      allow get: if isValidId(postId) && (
+        (isVerifiedEmail() && resource != null && existing().visibility == 'public') ||
+        (isVerifiedEmail() && existing().ownerUid == request.auth.uid && isNotBanned()) ||
+        isOwner()
+      );
+      allow list: if (isVerifiedEmail() && existing().visibility == 'public') ||
+        (isVerifiedEmail() && existing().ownerUid == request.auth.uid) ||
+        isOwnerForList();
+      allow create: if isValidId(postId) &&
+        isVerifiedEmail() &&
+        isNotBanned() &&
+        isValidUserPost(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(postId) &&
+        isValidUserPost(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'authorName', 'authorUsername', 'title', 'body', 'dir', 'visibility', 'updatedAt'
+        ]) &&
+        (
+          isOwner() ||
+          (isVerifiedEmail() && isNotBanned() && existing().ownerUid == request.auth.uid)
+        );
+      allow delete: if isValidId(postId) && (
+        isOwner() ||
+        (isVerifiedEmail() && isNotBanned() && existing().ownerUid == request.auth.uid)
+      );
+    }
+
+    // Novels: public read only for published novels; owner UID required for all writes and drafts
+    match /novels/{novelId} {
+      allow get: if isValidId(novelId) && ((resource != null && existing().status == 'published') || isOwner());
+      allow list: if existing().status == 'published' || isOwnerForList();
+      allow create: if isValidId(novelId) &&
+        isOwner() &&
+        isValidNovel(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(novelId) &&
+        isOwner() &&
+        isValidNovel(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'coverUrl', 'coverStoragePath', 'languageDir',
+          'status', 'totalWordCount', 'chapterCount', 'lastEditedChapterId',
+          'lastEditedPosition', 'updatedAt'
+        ]);
+      allow delete: if isValidId(novelId) &&
+        isOwner() &&
+        existing().ownerUid == request.auth.uid;
+
+      // Chapters subcollection: Master Gate enforces parent novel ownership & published state
+      match /chapters/{chapterId} {
+        allow get: if isValidId(novelId) &&
+          isValidId(chapterId) &&
+          (
+            (resource != null && existing().status == 'published' && get(/databases/$(database)/documents/novels/$(novelId)).data.status == 'published') ||
+            isOwner()
+          );
+        allow list: if (existing().status == 'published' && existing().novelStatus == 'published') || isOwnerForList();
+        allow create: if isValidId(novelId) &&
+          isValidId(chapterId) &&
+          isOwner() &&
+          isValidNovelChapter(incoming(), novelId) &&
+          existsAfter(/databases/$(database)/documents/novels/$(novelId)) &&
+          getAfter(/databases/$(database)/documents/novels/$(novelId)).data.ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(novelId) &&
+          isValidId(chapterId) &&
+          isOwner() &&
+          isValidNovelChapter(incoming(), novelId) &&
+          existsAfter(/databases/$(database)/documents/novels/$(novelId)) &&
+          getAfter(/databases/$(database)/documents/novels/$(novelId)).data.ownerUid == request.auth.uid &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().novelId == existing().novelId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'orderIndex', 'content', 'textAlign', 'lineSpacing',
+            'wordCount', 'cursorOffset', 'novelStatus', 'status', 'updatedAt'
+          ]);
+        allow delete: if isValidId(novelId) &&
+          isValidId(chapterId) &&
+          isOwner() &&
+          existing().ownerUid == request.auth.uid;
+      }
+    }
+
+    // Favorite Artists: public read only for published items; owner UID required for all writes and drafts
+    match /music_artists/{artistId} {
+      allow get: if isValidId(artistId) && (existing().status == 'published' || isOwner());
+      allow list: if existing().status == 'published' || isOwnerForList();
+      allow create: if isValidId(artistId) &&
+        isOwner() &&
+        isValidMusicArtist(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(artistId) &&
+        isOwner() &&
+        isValidMusicArtist(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'shortName', 'imageUrl', 'status', 'updatedAt']);
+      allow delete: if isValidId(artistId) &&
+        isOwner() &&
+        existing().ownerUid == request.auth.uid;
+    }
+
+    // Music Albums: public read only for published items; owner UID required for all writes and drafts
+    match /music_albums/{albumId} {
+      allow get: if isValidId(albumId) && (existing().status == 'published' || isOwner());
+      allow list: if existing().status == 'published' || isOwnerForList();
+      allow create: if isValidId(albumId) &&
+        isOwner() &&
+        isValidMusicAlbum(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(albumId) &&
+        isOwner() &&
+        isValidMusicAlbum(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'artist', 'year', 'imageUrl', 'audioUrl', 'status', 'updatedAt']);
+      allow delete: if isValidId(albumId) &&
+        isOwner() &&
+        existing().ownerUid == request.auth.uid;
+    }
+
+    // Songs & Playlists: public read only for published items; owner UID required for all writes and drafts
+    match /music_tracks/{trackId} {
+      allow get: if isValidId(trackId) && (existing().status == 'published' || isOwner());
+      allow list: if existing().status == 'published' || isOwnerForList();
+      allow create: if isValidId(trackId) &&
+        isOwner() &&
+        isValidMusicTrack(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(trackId) &&
+        isOwner() &&
+        isValidMusicTrack(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'type', 'externalUrl', 'audioUrl', 'imageUrl', 'status', 'updatedAt']);
+      allow delete: if isValidId(trackId) &&
+        isOwner() &&
+        existing().ownerUid == request.auth.uid;
+    }
+  }
+}

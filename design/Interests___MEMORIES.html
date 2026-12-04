@@ -1,0 +1,244 @@
+<!DOCTYPE html><html lang="en" dir="ltr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Interests — MEMORIES</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="09ad514424c13b75===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'silver-sheen': '#E4E2E4',
+        'charcoal-veil': '#1C1C1E',
+        'light-primary': '#010102',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1C1C1E',
+        'light-on-primary-container': '#E4E2E4',
+        'light-secondary': '#5F5E5F',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E2DFDF',
+        'light-on-secondary-container': '#303032',
+        'light-tertiary': '#342F2E',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#EAE0DE',
+        'light-on-tertiary-container': '#1F1B1A',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F5F4F6',
+        'light-on-background': '#1B1B1E',
+        'light-surface': '#F5F4F6',
+        'light-surface-dim': '#DCD9DD',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F0EFF2',
+        'light-surface-container': '#EAE9EC',
+        'light-surface-container-high': '#E4E2E6',
+        'light-surface-container-highest': '#DDDCE0',
+        'light-on-surface': '#1B1B1E',
+        'light-surface-variant': '#E4E2E6',
+        'light-on-surface-variant': '#46464A',
+        'light-outline': '#77767B',
+        'light-outline-variant': '#C7C6CA',
+        'light-inverse-surface': '#1B1B1E',
+        'light-inverse-on-surface': '#F3F0F4',
+        'light-inverse-primary': '#C8C6C8',
+        'dark-primary': '#E4E2E4',
+        'dark-on-primary': '#1B1B1D',
+        'dark-primary-container': '#303032',
+        'dark-on-primary-container': '#E4E2E4',
+        'dark-secondary': '#C9C6C6',
+        'dark-on-secondary': '#1C1B1C',
+        'dark-secondary-container': '#313031',
+        'dark-on-secondary-container': '#E5E2E2',
+        'dark-tertiary': '#CDC5C3',
+        'dark-on-tertiary': '#1F1B1A',
+        'dark-tertiary-container': '#342F2E',
+        'dark-on-tertiary-container': '#EAE0DE',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111113',
+        'dark-on-background': '#E4E1E5',
+        'dark-surface': '#111113',
+        'dark-surface-dim': '#0E0E10',
+        'dark-surface-bright': '#2A2A2D',
+        'dark-surface-container-lowest': '#0A0A0C',
+        'dark-surface-container-low': '#18181B',
+        'dark-surface-container': '#1F1F23',
+        'dark-surface-container-high': '#27272B',
+        'dark-surface-container-highest': '#323236',
+        'dark-on-surface': '#E4E1E5',
+        'dark-surface-variant': '#303034',
+        'dark-on-surface-variant': '#ACAAAF',
+        'dark-outline': '#919095',
+        'dark-outline-variant': '#3F3F44',
+        'dark-inverse-surface': '#E4E1E5',
+        'dark-inverse-on-surface': '#1B1B1E',
+        'dark-inverse-primary': '#5F5E60',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-1.2px', fontWeight: '600' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '600' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.75px', fontWeight: '500' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '500' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '500' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '500' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '500' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-arabic': ['16px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=IBM+Plex+Sans+Arabic:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    html[dir="rtl"] body { font-family: "IBM Plex Sans Arabic", "Inter", sans-serif; }
+  </style>
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased">
+
+  <div class="min-h-screen flex flex-col max-w-2xl mx-auto relative">
+
+    <!-- Sub-screen Contextual Top App Bar (inside Profile area) -->
+    <header class="sticky top-0 z-30 flex items-center justify-between px-4 py-3 bg-light-surface-container-lowest/75 dark:bg-dark-surface-container/75 backdrop-blur-xl border-b border-light-outline-variant/40 dark:border-dark-outline-variant/35">
+      <div class="flex items-center gap-3">
+        <a href="../profile/Profile.html" aria-label="Back to Profile" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container/80 dark:bg-dark-surface-container-high/80 border border-light-outline-variant/40 text-light-on-surface dark:text-dark-on-surface">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+        </a>
+        <h1 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Interests</h1>
+      </div>
+      <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-outline">MOODBOARDS</span>
+    </header>
+
+    <main class="flex-1 px-4 pt-4 pb-12 flex flex-col gap-4">
+
+      <!-- Category Chips -->
+      <div class="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Interest categories">
+        <button type="button" data-int="all" aria-pressed="true" class="int-chip shrink-0 px-4 py-1.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md">All</button>
+        <button type="button" data-int="anime" aria-pressed="false" class="int-chip shrink-0 px-4 py-1.5 rounded-full bg-light-surface-container-lowest/75 dark:bg-dark-surface-container/75 border border-light-outline-variant/45 font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Anime</button>
+        <button type="button" data-int="books" aria-pressed="false" class="int-chip shrink-0 px-4 py-1.5 rounded-full bg-light-surface-container-lowest/75 dark:bg-dark-surface-container/75 border border-light-outline-variant/45 font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Books</button>
+        <button type="button" data-int="games" aria-pressed="false" class="int-chip shrink-0 px-4 py-1.5 rounded-full bg-light-surface-container-lowest/75 dark:bg-dark-surface-container/75 border border-light-outline-variant/45 font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Games</button>
+        <button type="button" data-int="hobbies" aria-pressed="false" class="int-chip shrink-0 px-4 py-1.5 rounded-full bg-light-surface-container-lowest/75 dark:bg-dark-surface-container/75 border border-light-outline-variant/45 font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Hobbies</button>
+      </div>
+
+      <!-- Visual Moodboard Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <article data-int="anime" class="int-card rounded-lg bg-light-surface-container-lowest/75 dark:bg-dark-surface-container/70 backdrop-blur-md border border-light-outline-variant/45 overflow-hidden shadow-sm">
+          <div class="aspect-[16/9] bg-light-surface-container dark:bg-dark-surface-container-high overflow-hidden">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCkAYBOFVi4a3R_raZGG6pM8uxtUQltH4TrrBXYbFnzNJXEHIEA33zgdZGpYpAjSTa-04Pf1DFKuwL5EuOdbasug31uRiYolBuWnpA8l-7SEtKRED9uCayJogz6b8MXicSeTZgdLBojT7h9wyXiimLPCI9BS2IEn2KuwaIfp7p5H2aTyWS9qb0r6eYuijasQ3DaCq_3BAiBtl2TXMq50ZN53I46ik3y8cTqjJoqRVQfYIQeI4I9_jJnJ58vCXo9" alt="Rainy train platform anime still" class="w-full h-full object-cover" data-stitch-original-src="000d258cd1e5df33===../../images/interest_anime_still.jpg">
+          </div>
+          <div class="p-4 flex flex-col gap-1">
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-outline">ANIME · MOODBOARD</span>
+            <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Mushishi &amp; 5cm per Second</h2>
+            <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Quiet pacing, train platforms at night, and hand-painted rain.</p>
+          </div>
+        </article>
+
+        <article data-int="books" class="int-card rounded-lg bg-light-surface-container-lowest/75 dark:bg-dark-surface-container/70 backdrop-blur-md border border-light-outline-variant/45 overflow-hidden shadow-sm">
+          <div class="aspect-[4/3] bg-light-surface-container dark:bg-dark-surface-container-high overflow-hidden">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrA6OOhXv_lQzxgq5ph5rm3hngdQM1_7skqGgK0_z_f-2InrX92wRSz1IJGYPFipST2aNLC6jqCIUB-hOCniSkCOp9QnsqHGRbYgz1bgqT9DI8LmAGgg6eYMzBuG_DwRGyN6yrmCKrsc0oVE76mhitJUBkTHCV29lRDNblCufXWdF6f6hKR4TAGj-BQ7lYCTh_Swlo3BEe6Eo3m1MCKgIROPImhXKmNql3p4ajXFLJ7-qOef7VBvDeqfN6YnSxo" alt="Hardcover books beside reading lamp" class="w-full h-full object-cover" data-stitch-original-src="8b250a7c4ce295f8===../../images/interest_books_stack.jpg">
+          </div>
+          <div class="p-4 flex flex-col gap-1">
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-outline">BOOKS · COLLECTION</span>
+            <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">In Praise of Shadows</h2>
+            <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Essays on architecture, walking, and quiet spaces.</p>
+          </div>
+        </article>
+
+        <article data-int="games" class="int-card rounded-lg bg-light-surface-container-lowest/75 dark:bg-dark-surface-container/70 backdrop-blur-md border border-light-outline-variant/45 p-4 shadow-sm flex flex-col gap-1">
+          <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-outline">GAMES · CONTEMPLATIVE</span>
+          <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Shadow of the Colossus</h2>
+          <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Minimalist worlds told through architecture, fog, and silence.</p>
+        </article>
+
+        <article data-int="hobbies" class="int-card rounded-lg bg-light-surface-container-lowest/75 dark:bg-dark-surface-container/70 backdrop-blur-md border border-light-outline-variant/45 overflow-hidden shadow-sm">
+          <div class="aspect-[4/3] bg-light-surface-container dark:bg-dark-surface-container-high overflow-hidden">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDxmGFmNufhaNoh3bvYo1JcSA2D7LgsytPJ-Kt1Mx6WKqK0pJoa9heU8eYNeVb-O2g-4VXhRVoz5ij_7e5r0BIpzNlviAL4HLzHsgpWuQSKBVuwv_ANZzpiKcNIhzDfrgj1iPBYSuro1RboqSOZtD9G-B82oW9ZYoBvlAlKnsfCRnUisQiXAMYh6VRBiI70aHdLTF_DvdaG2ebXOcyIyG_YNBZ2pcS8nj4VvSgZ6-ZeprIRq53yv-7cuVw4VQ" alt="Fountain pen and linen notebook" class="w-full h-full object-cover" data-stitch-original-src="f9bccd8db2ba0431===../../images/photo_minimal_desk.jpg">
+          </div>
+          <div class="p-4 flex flex-col gap-1">
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-outline">HOBBIES · ANALOG</span>
+            <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">35mm Film &amp; Fountain Pens</h2>
+            <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Developing black-and-white film and keeping paper notebooks.</p>
+          </div>
+        </article>
+      </div>
+
+    </main>
+
+  </div>
+
+  <script>
+    (function () {
+      const html = document.documentElement;
+      document.querySelectorAll('.int-chip').forEach(c => c.addEventListener('click', () => {
+        const cat = c.dataset.int;
+        document.querySelectorAll('.int-chip').forEach(x => {
+          const on = x === c;
+          x.setAttribute('aria-pressed', on ? 'true' : 'false');
+          x.className = on
+            ? 'int-chip shrink-0 px-4 py-1.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md'
+            : 'int-chip shrink-0 px-4 py-1.5 rounded-full bg-light-surface-container-lowest/75 dark:bg-dark-surface-container/75 border border-light-outline-variant/45 font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant';
+        });
+        document.querySelectorAll('.int-card').forEach(card => card.classList.toggle('hidden', cat !== 'all' && card.dataset.int !== cat));
+      }));
+      try {
+        if (localStorage.getItem('memories_theme') === 'dark') html.classList.add('dark');
+        if (localStorage.getItem('memories_lang') === 'ar') { html.setAttribute('lang', 'ar'); html.setAttribute('dir', 'rtl'); }
+      } catch (e) {}
+    })();
+  </script>
+
+</body></html>
